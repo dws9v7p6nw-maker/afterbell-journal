@@ -12,9 +12,9 @@
    "tag": "height 28 to 28, cursor PointingHandCursor, focus StrongFocus"
   },
   "drawn": {
-   "<TEMP>/recap-journal-ui/check.png": "32x32 fb267e7fb6c19814",
-   "<TEMP>/recap-journal-ui/chevron.png": "32x32 45a6d54ae37f8ca6",
-   "<TEMP>/recap-journal-ui/chevron_up.png": "32x32 7b2a891573d35720"
+   "<TEMP>/afterbell-journal-ui/check.png": "32x32 fb267e7fb6c19814",
+   "<TEMP>/afterbell-journal-ui/chevron.png": "32x32 45a6d54ae37f8ca6",
+   "<TEMP>/afterbell-journal-ui/chevron_up.png": "32x32 7b2a891573d35720"
   },
   "font": "Segoe UI,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0",
   "icon": [
@@ -24,7 +24,7 @@
    "256x256 c3d8f58f68fb1919"
   ],
   "palette": "a816b1f85079dfc4",
-  "stylesheet": "d7a5afceb6d2c6f5"
+  "stylesheet": "3e56b0def6c15d6b"
  },
  "lab_a": {
   "app_font": "Bahnschrift,9.5,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,2,lnum=1,tnum=1,0",
@@ -39,9 +39,9 @@
    "tag": "height 24 to 24, cursor PointingHandCursor, focus StrongFocus"
   },
   "drawn": {
-   "<TEMP>/recap-journal-ui-lab_a/check.png": "32x32 f21ae8b14caded9c",
-   "<TEMP>/recap-journal-ui-lab_a/chevron.png": "32x32 b9e2067f1305deb9",
-   "<TEMP>/recap-journal-ui-lab_a/chevron_up.png": "32x32 229b4eb3f44ae3c2"
+   "<TEMP>/afterbell-journal-ui-lab_a/check.png": "32x32 f21ae8b14caded9c",
+   "<TEMP>/afterbell-journal-ui-lab_a/chevron.png": "32x32 b9e2067f1305deb9",
+   "<TEMP>/afterbell-journal-ui-lab_a/chevron_up.png": "32x32 229b4eb3f44ae3c2"
   },
   "font": "Bahnschrift,9.5,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,2,lnum=1,tnum=1,0",
   "icon": [
@@ -51,7 +51,7 @@
    "256x256 c3d8f58f68fb1919"
   ],
   "palette": "ce3f8407f53b1966",
-  "stylesheet": "81b82f8169e8c966"
+  "stylesheet": "1e37b95d75037bc0"
  },
  "lab_b": {
   "app_font": "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,2,lnum=1,tnum=1,0",
@@ -66,9 +66,9 @@
    "tag": "height 30 to 30, cursor PointingHandCursor, focus StrongFocus"
   },
   "drawn": {
-   "<TEMP>/recap-journal-ui-lab_b/check.png": "32x32 f7922e00f59c51ce",
-   "<TEMP>/recap-journal-ui-lab_b/chevron.png": "32x32 4d898681a7df7c23",
-   "<TEMP>/recap-journal-ui-lab_b/chevron_up.png": "32x32 e10c1ec50f1ab7f4"
+   "<TEMP>/afterbell-journal-ui-lab_b/check.png": "32x32 f7922e00f59c51ce",
+   "<TEMP>/afterbell-journal-ui-lab_b/chevron.png": "32x32 4d898681a7df7c23",
+   "<TEMP>/afterbell-journal-ui-lab_b/chevron_up.png": "32x32 e10c1ec50f1ab7f4"
   },
   "font": "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,2,lnum=1,tnum=1,0",
   "icon": [
@@ -78,7 +78,7 @@
    "256x256 c3d8f58f68fb1919"
   ],
   "palette": "52fa1bffb25e613d",
-  "stylesheet": "340b1efd945e8828"
+  "stylesheet": "53da0a72045c3238"
  },
  "lab_c": {
   "app_font": "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,2,lnum=1,tnum=1,0",
@@ -93,9 +93,9 @@
    "tag": "height 28 to 28, cursor PointingHandCursor, focus StrongFocus"
   },
   "drawn": {
-   "<TEMP>/recap-journal-ui-lab_c/check.png": "32x32 99cd02c6b5988787",
-   "<TEMP>/recap-journal-ui-lab_c/chevron.png": "32x32 29d5fae083e143c4",
-   "<TEMP>/recap-journal-ui-lab_c/chevron_up.png": "32x32 99f0e8962e6ac368"
+   "<TEMP>/afterbell-journal-ui-lab_c/check.png": "32x32 99cd02c6b5988787",
+   "<TEMP>/afterbell-journal-ui-lab_c/chevron.png": "32x32 29d5fae083e143c4",
+   "<TEMP>/afterbell-journal-ui-lab_c/chevron_up.png": "32x32 99f0e8962e6ac368"
   },
   "font": "Segoe UI,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,2,lnum=1,tnum=1,0",
   "icon": [
@@ -105,7 +105,7 @@
    "256x256 c3d8f58f68fb1919"
   ],
   "palette": "08ea99c62d164107",
-  "stylesheet": "d6779e1bb4cfffd4"
+  "stylesheet": "fc825b931c6b6985"
  },
  "phone": {
   "app_font": "Source Serif 4,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,2,lnum=1,tnum=1,0",
@@ -120,9 +120,9 @@
    "tag": "height 28 to 28, cursor PointingHandCursor, focus StrongFocus"
   },
   "drawn": {
-   "<TEMP>/recap-journal-ui-serif/check.png": "32x32 f807291bc6afac6e",
-   "<TEMP>/recap-journal-ui-serif/chevron.png": "32x32 1e70c41e49ca94ef",
-   "<TEMP>/recap-journal-ui-serif/chevron_up.png": "32x32 5a3e5cba0b94edc9"
+   "<TEMP>/afterbell-journal-ui-serif/check.png": "32x32 f807291bc6afac6e",
+   "<TEMP>/afterbell-journal-ui-serif/chevron.png": "32x32 1e70c41e49ca94ef",
+   "<TEMP>/afterbell-journal-ui-serif/chevron_up.png": "32x32 5a3e5cba0b94edc9"
   },
   "font": "Source Serif 4,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,2,lnum=1,tnum=1,0",
   "icon": [
@@ -132,6 +132,6 @@
    "256x256 c3d8f58f68fb1919"
   ],
   "palette": "23f72bfc8876e436",
-  "stylesheet": "72ea4c04f8970bca"
+  "stylesheet": "334a373f7804b94f"
  }
 }

@@ -19,6 +19,7 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+*.afterbellbackup
 *.recapbackup
 *.sqlite
 *.sqlite3

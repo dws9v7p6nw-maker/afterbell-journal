@@ -2,7 +2,7 @@
 the controls, recorded in looks.json. A change that shouldn't change how the app looks (a clean-up) must leave every
 look's record as it is. Each look is drawn in a Python of its own, as the app only ever draws one.
 
-When a look is changed on purpose: set RECAP_WRITE_LOOKS=1, run this test, and check the difference in looks.json is
+When a look is changed on purpose: set AFTERBELL_WRITE_LOOKS=1, run this test, and check the difference in looks.json is
 the one that was meant.
 """
 import json
@@ -24,7 +24,7 @@ from PySide6.QtGui import QColor, QImage, QPalette
 from PySide6.QtWidgets import (QApplication, QComboBox, QDateEdit, QLineEdit, QPushButton, QSpinBox, QTabBar,
                                QVBoxLayout, QWidget)
 
-app = QApplication(["recap-looks"])
+app = QApplication(["afterbell-looks"])
 look = __import__("style_" + sys.argv[2])
 look.apply_theme(app)
 temp = tempfile.gettempdir().replace("\\", "/")
@@ -83,7 +83,7 @@ def draw(look: str) -> dict:
 class Looks(unittest.TestCase):
     def test_every_look_is_as_recorded(self):
         made = {look: draw(look) for look in LOOKS}
-        if os.environ.get("RECAP_WRITE_LOOKS"):
+        if os.environ.get("AFTERBELL_WRITE_LOOKS"):
             RECORD.write_text(json.dumps(made, indent=1, sort_keys=True) + "\n", encoding="utf-8")
             self.skipTest(f"wrote {RECORD.name}: check the difference is the one that was meant")
         recorded = json.loads(RECORD.read_text(encoding="utf-8"))

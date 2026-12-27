@@ -43,7 +43,7 @@ window.db.close()
 
 def measure(scale: str = "", screen: dict | None = None) -> dict:
     with tempfile.TemporaryDirectory(prefix="tj-window-") as data:
-        env = dict(os.environ, RECAP_JOURNAL_DIR=data, QT_QPA_PLATFORM="offscreen")
+        env = dict(os.environ, AFTERBELL_JOURNAL_DIR=data, QT_QPA_PLATFORM="offscreen")
         env.pop("QT_SCALE_FACTOR", None)
         if scale:
             env["QT_SCALE_FACTOR"] = scale

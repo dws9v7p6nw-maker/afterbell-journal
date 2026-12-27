@@ -26,7 +26,7 @@ from urllib.error import URLError
 CODE = Path(__file__).resolve().parents[1]
 if "config" not in sys.modules:
     WORK = tempfile.mkdtemp(prefix="tj-proxy-")
-    os.environ["RECAP_JOURNAL_DIR"] = WORK
+    os.environ["AFTERBELL_JOURNAL_DIR"] = WORK
     atexit.register(shutil.rmtree, WORK, True)
 if str(CODE) not in sys.path:
     sys.path.insert(0, str(CODE))
@@ -73,7 +73,7 @@ class Proxy(unittest.TestCase):
             os.environ.pop(name, None)
 
     def test_updates_come_through_the_proxy(self):
-        url = "http://recap-journal.invalid/download/update.json"
+        url = "http://afterbell-journal.invalid/download/update.json"
         with update._open(url) as answer:
             self.assertEqual(answer.read(), b'{"through": "the proxy"}')
         self.assertEqual(self.asked, [url])
@@ -90,7 +90,7 @@ class Proxy(unittest.TestCase):
             return real(*handlers)
 
         with mock.patch.object(urllib.request, "build_opener", build):
-            result = call("http://recap-journal.invalid/x", 5)
+            result = call("http://afterbell-journal.invalid/x", 5)
             if hasattr(result, "close"):
                 result.close()
         return made

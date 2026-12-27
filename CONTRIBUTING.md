@@ -1,6 +1,6 @@
-# Contributing to Recap Journal
+# Contributing to Afterbell Journal
 
-Thanks for helping. Recap Journal is in beta, so clear bug reports are as useful as code.
+Thanks for helping. Afterbell Journal is in beta, so clear bug reports are as useful as code.
 
 ## Report a bug
 

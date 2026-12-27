@@ -18,7 +18,7 @@ _TEMP_ROOT = Path(tempfile.gettempdir()).resolve()
 if "config" not in sys.modules:
     WORK = Path(tempfile.mkdtemp(prefix="tj-plus-")).resolve()
     os.environ["TRADING_JOURNAL_DIR"] = str(WORK)
-    os.environ["RECAP_JOURNAL_DIR"] = str(WORK)
+    os.environ["AFTERBELL_JOURNAL_DIR"] = str(WORK)
     atexit.register(shutil.rmtree, str(WORK), True)
 for folder in (CODE, CODE / "tests"):
     if str(folder) not in sys.path:

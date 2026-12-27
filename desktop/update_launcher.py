@@ -24,7 +24,9 @@ import zipfile
 from contextlib import closing, contextmanager, suppress
 from pathlib import Path
 
-NAME = "Recap Journal"
+NAME = "Afterbell Journal"
+OLD_NAME = "Recap Journal"        # up to version 1.1.0
+# These two can't change: the launcher of a copy that was installed under the old name waits for them.
 OPENED = "recap-journal-opened"   # what the app prints once its window is up
 NO_WINDOW = "recap-journal-restarting"   # or when it needs none: it restarts to restore a backup, or it is open already
 PATIENCE = 120                    # seconds, before asking whether to go on waiting
@@ -111,10 +113,18 @@ def unpack(package: Path, target: Path):
 
 # ---- the journal, while a new version opens for the first time ----------------------------------------------------
 
+def data_folder() -> Path:
+    """Where the journal is. One that was made under the app's old name stays where it is, so nothing has to be moved."""
+    if chosen := os.environ.get("AFTERBELL_JOURNAL_DIR") or os.environ.get("RECAP_JOURNAL_DIR"):
+        return Path(chosen)
+    base = Path(os.environ.get("APPDATA", Path.home()))
+    new, old = base / "AfterbellJournal", base / "RecapJournal"
+    return old if old.is_dir() and not (new / "journal.db").exists() else new
+
+
 def journal() -> Path:
     """The same place as DB_PATH in config.py."""
-    folder = os.environ.get("RECAP_JOURNAL_DIR") or Path(os.environ.get("APPDATA", Path.home())) / "RecapJournal"
-    return Path(folder) / "journal.db"
+    return data_folder() / "journal.db"
 
 
 def _copy(source: Path, target: Path):

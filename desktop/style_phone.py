@@ -64,7 +64,7 @@ ICON_BLUE = "#5b84d6"       # the app icon keeps its colour (same as the phone's
 
 
 def _asset_dir() -> Path:
-    d = Path(tempfile.gettempdir()) / "recap-journal-ui-serif"
+    d = Path(tempfile.gettempdir()) / "afterbell-journal-ui-serif"
     d.mkdir(exist_ok=True)
     return d
 

@@ -1,7 +1,7 @@
 """A screenshot pasted into a trade (journal_view.TradeEditor._add_image -> main.MainWindow.paste_orders_picture): when
 it shows TradingView's Orders table, the whole trade comes from it the way the screenshot import makes one, through Screenshot's own code
 and the same review. A chart picture keeps the price and time readers.
-The two pictures in samples/orders_shots are drawn like TradingView's Tradovate Orders table at 3440 px (100 %); their
+The two pictures in samples/orders_shots are plain drawn Orders tables with made-up trades, 3440 px wide; their
 .json has the cells and the message that belongs to them, so the picture's trade can be held against Screenshot's.
 Tests that read a picture are skipped when Tesseract isn't installed. The data folder is a fresh temp folder.
 Run:  python -I -B -X utf8 -m unittest discover -s tests -p "test_paste_orders.py" -v
@@ -24,7 +24,7 @@ _TEMP_ROOT = Path(tempfile.gettempdir()).resolve()
 if "config" not in sys.modules:
     WORK = Path(tempfile.mkdtemp(prefix="tj-paste-orders-")).resolve()
     os.environ["TRADING_JOURNAL_DIR"] = str(WORK)
-    os.environ["RECAP_JOURNAL_DIR"] = str(WORK)
+    os.environ["AFTERBELL_JOURNAL_DIR"] = str(WORK)
     atexit.register(shutil.rmtree, str(WORK), True)
 for folder in (CODE, CODE / "tests"):
     if str(folder) not in sys.path:

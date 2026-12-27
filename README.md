@@ -1,11 +1,11 @@
-# Recap Journal
+# Afterbell Journal
 
 A free trading journal for Windows. Everything you write stays on your own PC: there is no account, no tracking, no AI and no
 connection to a broker.
 
-**Recap Journal is in beta.** Expect rough edges, check each trade before you save it, and make backups.
+**Afterbell Journal is in beta.** Expect rough edges, check each trade before you save it, and make backups.
 
-**Website and Windows download: https://recap-journal.vercel.app**
+**Website and Windows download: https://afterbell-journal.vercel.app**
 
 ![A trade in the PC app](docs/journal.png)
 
@@ -39,10 +39,10 @@ connection to a broker.
 
 You need 64-bit Windows 10 or 11 (Windows 11 on an ARM PC). No administrator rights are needed.
 
-1. Go to https://recap-journal.vercel.app and press **Download**.
-2. Right-click `Recap-Journal-Setup.zip` and choose **Extract All**.
-3. In the unpacked folder, double-click **Install Recap Journal**.
-4. Open **Recap Journal** from the Start menu or the Desktop.
+1. Go to https://afterbell-journal.vercel.app and press **Download**.
+2. Right-click `Afterbell-Journal-Setup.zip` and choose **Extract All**.
+3. In the unpacked folder, double-click **Install Afterbell Journal**.
+4. Open **Afterbell Journal** from the Start menu or the Desktop.
 
 If Windows says **Windows protected your PC**: the app isn't signed with a paid certificate, so Windows doesn't know the
 publisher. Click **More info**, then **Run anyway**. On a PC with **Smart App Control** on, Windows may block it with no
@@ -68,7 +68,7 @@ Reading pictures needs the free [Tesseract](https://github.com/tesseract-ocr/tes
    ```
 
 3. Click **Yes** when Windows asks. This step usually needs an administrator.
-4. Close Recap Journal and open it again.
+4. Close Afterbell Journal and open it again.
 
 Without Tesseract you can still type trades in and import CSV files. A pasted picture is then just kept with the trade.
 
@@ -101,7 +101,7 @@ scrolled out of sight, and don't zoom the page out, because small text reads bad
 
 ### 4. Paste it into a trade
 
-1. In Recap Journal, go to **Journal** and press **+ New trade**.
+1. In Afterbell Journal, go to **Journal** and press **+ New trade**.
 2. Click the screenshots area and press **Ctrl + V**. You can also drop a picture file on it.
 3. Wait a few seconds.
 
@@ -200,7 +200,7 @@ nothing from your account and never touches an order.
 
 **Draw a trade**
 
-1. In Recap Journal, open the trade and press **View on chart**.
+1. In Afterbell Journal, open the trade and press **View on chart**.
 2. On the chart, open the settings of **Journal Trade Overlay** and go to **Inputs**.
 3. Type in the entry time (like `2026-03-10 08:00`), your journal's time zone (like `America/New_York`), the entry price, stop
    loss, take profit and direction.
@@ -210,16 +210,16 @@ The stop loss and take profit must be on opposite sides of the entry. **Clear tr
 
 ## The website
 
-https://recap-journal.vercel.app is the home of the Windows download. On it:
+https://afterbell-journal.vercel.app is the home of the Windows download. On it:
 
 | Part | What it is |
 |---|---|
 | **Download** and **Install** | The Windows app in a zip, and how to install it |
 | **If Windows shows a warning** | What the warning means, and how to scan the download first |
 | **What you get** | A short list of what the app does |
-| [**Log a trade from a screenshot**](https://recap-journal.vercel.app/screenshot-guide.html) | The guide above in more detail, with every case |
+| [**Log a trade from a screenshot**](https://afterbell-journal.vercel.app/screenshot-guide.html) | The guide above in more detail, with every case |
 | **See the trade on your chart** | The Pine Script above, and how to add it |
-| [**Terms of use**](https://recap-journal.vercel.app/terms.html) | The terms for the download and the website |
+| [**Terms of use**](https://afterbell-journal.vercel.app/terms.html) | The terms for the download and the website |
 
 **How the download differs from this code.** The download looks for newer versions on the website and installs them. In this code
 that is switched off (`UPDATE_URL` in `desktop/config.py` is empty). Nothing else is different.
@@ -228,7 +228,7 @@ that is switched off (`UPDATE_URL` in `desktop/config.py` is empty). Nothing els
 
 | | |
 |---|---|
-| **Your journal is kept in** | `%APPDATA%\RecapJournal`: a SQLite database and a folder of screenshots |
+| **Your journal is kept in** | `%APPDATA%\AfterbellJournal`: a SQLite database and a folder of screenshots |
 | **Backups** | **File → Save a backup…** makes one file with everything. A dated copy is also kept each day you use it |
 | **It goes online for** | nothing (the download from the website: its own updates) |
 
@@ -242,7 +242,7 @@ This code doesn't update itself. To get a newer version, download the code again
 
 ## Run it from source
 
-You need Windows and Python 3.10 or newer. Double-click `desktop\Recap Journal.bat`. The first start sets up a private
+You need Windows and Python 3.10 or newer. Double-click `desktop\Afterbell Journal.bat`. The first start sets up a private
 Python environment in `desktop\.venv`.
 
 ## Run the tests
@@ -256,7 +256,7 @@ The main flows, from where you start to what the journal shows afterwards, are i
 
 ## Good to know
 
-Recap Journal is not affiliated with or endorsed by TradingView, Tradovate, DeepCharts or any broker or prop firm. It is a
+Afterbell Journal is not affiliated with or endorsed by TradingView, Tradovate, DeepCharts or any broker or prop firm. It is a
 place to keep notes, not financial advice. Check important numbers against your broker's own records.
 
 Qt and PySide6 are used under the LGPL 3. The Source Serif font has its own licence in `desktop/fonts/LICENSE.md`.
@@ -271,4 +271,4 @@ Please never post your real trades, account number or order IDs in an issue.
 [MIT](LICENSE). The Windows packages also contain Python, Qt and other parts with licences of their own, which are in
 `tools/licences`.
 
-Recap Journal isn't connected to TradingView, Tradovate or any broker. It is a journal, not financial advice.
+Afterbell Journal isn't connected to TradingView, Tradovate or any broker. It is a journal, not financial advice.

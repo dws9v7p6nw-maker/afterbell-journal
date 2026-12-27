@@ -3,6 +3,7 @@ ready."""
 from __future__ import annotations
 
 import threading
+from contextlib import suppress
 from datetime import datetime
 from http.client import HTTPException
 from urllib.error import URLError
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QMainWindow, QPushButton
 
 import update
 import update_launcher as installed
+import update_setup
 from config import APP_NAME, UPDATE_URL, fmt_clock
 from style import L, S
 from widgets import Card
@@ -38,6 +40,9 @@ class Updates(QObject):
     def start(self):
         update.tell_launcher(installed.OPENED)
         if self.root:
+            with suppress(OSError):   # it is tried again at the next start
+                if (to := update_setup.places()).root == self.root:
+                    update_setup.take_new_name(to, update.HERE)
             self.check()
             self._timer.start()
 
@@ -58,7 +63,7 @@ class Updates(QObject):
         except update.Problem as e:
             self._say(f"{e} It tries again later.")
         except BlockingIOError:
-            self._say("Another Recap Journal window is getting the new version. It tries again later.")
+            self._say("Another Afterbell Journal window is getting the new version. It tries again later.")
         except (URLError, ConnectionError, TimeoutError, HTTPException):
             self._say("Couldn't look for a new version. Check your internet connection. It tries again later.")
         except (OSError, ValueError, KeyError) as e:   # a full disk, or files that are in use

@@ -5,7 +5,7 @@ each stay one trade.
 Run (from anywhere):
     python -I -B -X utf8 -m unittest discover -s tests -p "test_positions.py" -v
 
-Nothing here opens the live journal: RECAP_JOURNAL_DIR points at a temporary folder before any app module is imported.
+Nothing here opens the live journal: AFTERBELL_JOURNAL_DIR points at a temporary folder before any app module is imported.
 Every order below is made up. The expected trades are hand arithmetic, not what the code returns today. The CSV files
 use the header rows of tests/samples, with only the columns filled in that the import reads.
 """
@@ -27,7 +27,7 @@ atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 
 # The data folder has to be chosen before config.py is imported (it reads the environment once).
 if "config" not in sys.modules:                   # else another test module of the same run got there first
-    os.environ["RECAP_JOURNAL_DIR"] = str(TMP)
+    os.environ["AFTERBELL_JOURNAL_DIR"] = str(TMP)
 for _p in (str(TESTS), str(CODE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)

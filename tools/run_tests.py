@@ -30,7 +30,7 @@ def run(code: str, *args: str) -> subprocess.CompletedProcess:
     folder = tempfile.mkdtemp(prefix="tj-tests-")
     try:
         return subprocess.run([*PYTHON, "-c", code, str(APP), *args], cwd=APP, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", env={**os.environ, "RECAP_JOURNAL_DIR": folder})
+                              encoding="utf-8", errors="replace", env={**os.environ, "AFTERBELL_JOURNAL_DIR": folder})
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 

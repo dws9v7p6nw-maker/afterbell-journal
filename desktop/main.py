@@ -1,4 +1,4 @@
-"""Recap Journal — entry point."""
+"""Afterbell Journal — entry point."""
 import os
 import sys
 import threading
@@ -460,7 +460,7 @@ class MainWindow(QMainWindow):
                                      + "".join(f" · {does.lower()} {k}" for does, k in rest), 8000)
 
     def export_csv(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Export trades", "recap-journal.csv", "CSV files (*.csv)")
+        path, _ = QFileDialog.getSaveFileName(self, "Export trades", "afterbell-journal.csv", "CSV files (*.csv)")
         if path:
             try:
                 self.db.export_csv(path)
@@ -563,7 +563,7 @@ def main(crashed: bool = False, restored: str = ""):
     if sys.platform == "win32":
         try:  # own taskbar icon/group instead of python.exe's
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("RecapJournal.App")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("AfterbellJournal.App")
         except Exception:
             pass
     QLocale.setDefault(QLocale.c())   # the app is in English, whatever Windows' region: so are the dates in it

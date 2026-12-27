@@ -20,7 +20,8 @@ import signed_files
 import update_launcher as installed
 from config import APP_VERSION
 
-SIGNED_AS = b"recap-journal-update-v1\n"   # in front of what is signed, so no other signed file can pass for an update
+# In front of what is signed, so no other signed file can pass for an update. It can't change: installed copies check it.
+SIGNED_AS = b"recap-journal-update-v1\n"
 # Updates are signed. Only someone with the private half of this key can send installed copies new code.
 UPDATE_PUBLIC_KEY = base64.b64decode("ayfS8BxQ5M28RYnLkM0PGjmPwC3GrB4v/s+KGjkQLnw=")
 SIGNATURE = "sig2"          # the field with UPDATE_PUBLIC_KEY's signature
@@ -124,7 +125,7 @@ def _open(url: str):
     Windows hasn't fetched the site's root certificate yet, it is asked to and the request is tried once more (signed_files.py)."""
     def attempt():
         opener = urllib.request.build_opener(urllib.request.ProxyHandler(), _Redirects)
-        opener.addheaders = [("User-Agent", "RecapJournal")]
+        opener.addheaders = [("User-Agent", "AfterbellJournal")]
         return opener.open(url, timeout=TIMEOUT)
     return signed_files.with_windows_roots(url, attempt, TIMEOUT)
 

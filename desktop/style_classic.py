@@ -53,7 +53,7 @@ STAR_OFF = "#2b313b"
 
 
 def _asset_dir() -> Path:
-    d = Path(tempfile.gettempdir()) / "recap-journal-ui"
+    d = Path(tempfile.gettempdir()) / "afterbell-journal-ui"
     d.mkdir(exist_ok=True)
     return d
 

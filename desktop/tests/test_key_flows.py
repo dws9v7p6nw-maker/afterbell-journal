@@ -34,7 +34,7 @@ from unittest import mock
 CODE = Path(__file__).resolve().parents[1]
 if "config" not in sys.modules:
     WORK = tempfile.mkdtemp(prefix="tj-key-flows-")
-    os.environ["RECAP_JOURNAL_DIR"] = WORK
+    os.environ["AFTERBELL_JOURNAL_DIR"] = WORK
     atexit.register(shutil.rmtree, WORK, True)
 for _path in (str(CODE), str(CODE / "tests")):
     if _path not in sys.path:
@@ -222,7 +222,7 @@ class KeyFlows(Flow):
             db.save_trade(Trade(trade_date=day, trade_time="09:30", symbol=GOLD, outcome="win", amount=150.0,
                                 notes="Waited for the retest", images=[TradeImage(picture, "15m")]))
         db.close()
-        path = Path(tempfile.mkdtemp(prefix="tj-key-flows-backup-")) / "mine.recapbackup"
+        path = Path(tempfile.mkdtemp(prefix="tj-key-flows-backup-")) / "mine.afterbellbackup"
         self.addCleanup(shutil.rmtree, path.parent, True)
         self.patch(QFileDialog, "getSaveFileName", return_value=(str(path), ""))
         self.patch(QFileDialog, "getOpenFileName", return_value=(str(path), ""))

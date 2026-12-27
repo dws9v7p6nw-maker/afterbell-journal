@@ -24,7 +24,7 @@ from unittest import mock
 CODE = Path(__file__).resolve().parents[1]
 if "config" not in sys.modules:
     WORK = tempfile.mkdtemp(prefix="tj-any-trader-")
-    os.environ["RECAP_JOURNAL_DIR"] = WORK
+    os.environ["AFTERBELL_JOURNAL_DIR"] = WORK
     atexit.register(shutil.rmtree, WORK, True)
 for _p in (str(CODE / "tests"), str(CODE)):
     if _p not in sys.path:

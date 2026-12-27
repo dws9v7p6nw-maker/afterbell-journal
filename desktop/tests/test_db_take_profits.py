@@ -3,7 +3,7 @@
 Run (from anywhere):
     python -I -B -X utf8 -m unittest discover -s tests -p "test_db_take_profits.py" -v
 
-Every test gets its own journal.db in a temporary folder. The live journal is never opened: RECAP_JOURNAL_DIR
+Every test gets its own journal.db in a temporary folder. The live journal is never opened: AFTERBELL_JOURNAL_DIR
 points at a temporary folder before any app module is imported.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ atexit.register(shutil.rmtree, ROOT, ignore_errors=True)
 _CONFIG_WAS_LOADED = "config" in sys.modules   # another test module of the same run got there first
 if not _CONFIG_WAS_LOADED:
     (ROOT / "data").mkdir()
-    os.environ["RECAP_JOURNAL_DIR"] = str(ROOT / "data")
+    os.environ["AFTERBELL_JOURNAL_DIR"] = str(ROOT / "data")
 for _path in (str(TESTS), str(CODE)):
     if _path not in sys.path:
         sys.path.insert(0, _path)

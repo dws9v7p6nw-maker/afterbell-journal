@@ -1,4 +1,4 @@
-"""The app's log, recap-journal.log in the data folder: every error, and what each screenshot found and did. The app has no
+"""The app's log, afterbell-journal.log in the data folder: every error, and what each screenshot found and did. The app has no
 console, so this is where a problem shows up. It stays on this PC: nothing is ever sent.
 
 It can hold prices and names. Lines that start with ERROR, QT, CRASH or START never do: they are put together here from
@@ -22,8 +22,8 @@ from PySide6.QtCore import qInstallMessageHandler
 
 from config import APP_NAME, APP_VERSION, DATA_DIR
 
-LOG_PATH = DATA_DIR / "recap-journal.log"
-OLD_LOG_PATH = DATA_DIR / "recap-journal.old.log"
+LOG_PATH = DATA_DIR / "afterbell-journal.log"
+OLD_LOG_PATH = DATA_DIR / "afterbell-journal.old.log"
 MAX_SIZE = 400_000       # bytes; then it becomes the old log, and the one before that goes
 REPEATS = 20             # an error in something drawn again and again can't push everything else out
 FRAMES, CAUSES = 12, 5   # how many places of an error its line names, and how many errors that led to it

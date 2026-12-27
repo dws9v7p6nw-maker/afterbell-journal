@@ -1,4 +1,4 @@
-"""Recap Journal has no AI in it: no model, no AI service, no API key.
+"""Afterbell Journal has no AI in it: no model, no AI service, no API key.
 
 The paid "Read screenshot" (which sent a picture to an AI model with your own key) was removed. Prices and times
 are read from screenshots on this PC with Tesseract (price_reader.py, time_reader.py), and the Assistant (ask.py)

@@ -22,9 +22,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
 
 
-NUMPY_MISSING = ("Reading screenshots needs a part of Recap Journal (numpy) that Windows didn't let open on this PC "
+NUMPY_MISSING = ("Reading screenshots needs a part of Afterbell Journal (numpy) that Windows didn't let open on this PC "
                  "(Smart App Control or an antivirus can block it). Everything else works. Type the prices and times "
-                 "in yourself, or reinstall Recap Journal.")
+                 "in yourself, or reinstall Afterbell Journal.")
 
 
 class NumpyMissing(ImportError):
@@ -73,7 +73,7 @@ INSTALL_HELP = (
     "2. Paste this and press Enter:\n"
     "      winget install UB-Mannheim.TesseractOCR\n"
     "3. Click Yes if Windows asks to allow changes, and wait for “Successfully installed”.\n"
-    "4. Close and reopen Recap Journal.\n\n"
+    "4. Close and reopen Afterbell Journal.\n\n"
     "(Or download the Windows installer from github.com/UB-Mannheim/tesseract/wiki and keep the "
     "default install folder.)"
 )

@@ -54,7 +54,7 @@ class ScreenshotNames(tb.Case):
         with closing(sqlite3.connect(db)) as conn, conn:
             conn.executescript(sql)
         files = {**self.files, "journal.db": db.read_bytes()}
-        path = self.out / "made.recapbackup"
+        path = self.out / "made.afterbellbackup"
         manifest = {"format": 1, "app": "1.0.0", "made": "2026-12-05 10:00", "files": {
             n: {"size": len(b), "sha256": hashlib.sha256(b).hexdigest()} for n, b in files.items()}}
         with zipfile.ZipFile(path, "w") as file:
@@ -118,7 +118,7 @@ class SaveWhereWindowsSaysNo(tb.Case):
     def setUp(self):
         super().setUp()
         self.fill()
-        self.path = self.out / "Documents" / "mine.recapbackup"
+        self.path = self.out / "Documents" / "mine.afterbellbackup"
         self.patch(QFileDialog, "getSaveFileName", return_value=(str(self.path), ""))
         self.said = self.patch(QMessageBox, "information")
         self.warned = self.patch(QMessageBox, "warning")
@@ -233,7 +233,7 @@ class OtherFilesWhereWindowsSaysNo(tb.Case):
         import help_view
         dialog = help_view.ReportDialog(self.db)
         self.addCleanup(dialog.deleteLater)
-        path = self.folder / "recap-journal-report.txt"
+        path = self.folder / "afterbell-journal-report.txt"
         self.patch(QFileDialog, "getSaveFileName", return_value=(str(path), ""))
         with mock.patch.object(help_view.Path, "write_text", side_effect=PermissionError(13, "Access is denied")):
             dialog._save()
@@ -243,7 +243,7 @@ class OtherFilesWhereWindowsSaysNo(tb.Case):
         self.assertFalse(path.exists())
 
     def test_the_export(self):
-        path = self.folder / "recap-journal.csv"
+        path = self.folder / "afterbell-journal.csv"
         self.patch(QFileDialog, "getSaveFileName", return_value=(str(path), ""))
         window = mock.Mock(db=self.db)
         with mock.patch.object(self.db, "export_csv", side_effect=PermissionError(13, "Access is denied")):

@@ -1,4 +1,4 @@
-"""Builds the Windows packages of Recap Journal (what is in them: desktop/PACKAGING.md). Nothing is signed or uploaded here.
+"""Builds the Windows packages of Afterbell Journal (what is in them: desktop/PACKAGING.md). Nothing is signed or uploaded here.
 
 Usage: python -I -B -X utf8 build_release.py <output folder> [folder holding the app, default ../desktop]
 Run it with the Python that runs the app: that Python and its libraries are what goes in the packages.
@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 PYTHON = Path(sys.base_prefix)
 PACKAGES = Path(sys.prefix) / "Lib" / "site-packages"
 LIB = f"python{sys.version_info.major}{sys.version_info.minor}"
-SETUP = "Recap-Journal-Setup.zip"
+SETUP = "Afterbell-Journal-Setup.zip"
 LONGEST = 145   # letters in the path of an installed file: Windows allows 259, and a user's own folder can take 50 of them
 
 # Python's own library, without what only developers need
@@ -36,7 +36,7 @@ PYSIDE = [
     "plugins/styles/qmodernwindowsstyle.dll", "plugins/iconengines/qsvgicon.dll",
     *(f"plugins/imageformats/{n}.dll" for n in ("qgif", "qico", "qjpeg", "qsvg", "qtiff", "qwebp")),
 ]
-NOT_APP = {".gitignore", ".venv", "__pycache__", "README.md", "PACKAGING.md", "Recap Journal.bat", "requirements.txt",
+NOT_APP = {".gitignore", ".venv", "__pycache__", "README.md", "PACKAGING.md", "Afterbell Journal.bat", "requirements.txt",
            "tests"}
 APP_FOLDERS = {"fonts"}
 
@@ -48,7 +48,7 @@ if not exist "%FILES%\launcher\pythonw.exe" goto unpack
 start "" "%FILES%\launcher\pythonw.exe" "%FILES%\launcher\update_setup.py"
 exit /b 0
 :unpack
-title Install Recap Journal
+title Install Afterbell Journal
 echo Please unpack the download first: right-click the zip file and choose "Extract All".
 pause
 exit /b 1
@@ -103,7 +103,7 @@ def python(folder: Path, work: Path, dlls: list[str]):
     for source in (HERE / "licences").iterdir():
         copy(source, folder / "licences" / source.name)
     copy(PYTHON / "LICENSE.txt", folder / "licences" / "Python.txt")
-    copy(HERE.parent / "LICENSE", folder / "licences" / "Recap Journal.txt")
+    copy(HERE.parent / "LICENSE", folder / "licences" / "Afterbell Journal.txt")
 
 
 def needed(names) -> set[str]:
@@ -189,7 +189,7 @@ def build(out: Path, source: Path) -> dict:
     python(launcher, work, LAUNCHER_DLLS)
     for name in ("update_launcher.py", "update_setup.py", "app.ico"):
         copy(source / name, launcher / name)
-    (files.parent / "Install Recap Journal.cmd").write_text(STARTER, "ascii", newline="\r\n")
+    (files.parent / "Install Afterbell Journal.cmd").write_text(STARTER, "ascii", newline="\r\n")
     pack(files.parent, upload / SETUP)
     return {"version": version, "runtime": runtime_id, **made}
 

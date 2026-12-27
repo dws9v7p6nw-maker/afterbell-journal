@@ -29,7 +29,7 @@ if "config" in sys.modules:
         raise RuntimeError(f"refusing to run: the journal's data folder is {_DATA}, not a temp folder")
     _OWN_DATA_DIR = False
 else:
-    os.environ["RECAP_JOURNAL_DIR"] = str(WORK)
+    os.environ["AFTERBELL_JOURNAL_DIR"] = str(WORK)
     _OWN_DATA_DIR = True
 atexit.register(shutil.rmtree, str(WORK), True)
 

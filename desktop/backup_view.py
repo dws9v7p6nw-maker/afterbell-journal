@@ -15,7 +15,8 @@ from config import APP_NAME
 from style import M, XL
 from widgets import as_written
 
-FILES = f"Recap Journal backups (*{backup.EXTENSION})"
+FILES = f"Afterbell Journal backups (*{backup.EXTENSION})"
+FILES_TO_OPEN = f"Afterbell Journal backups (*{backup.EXTENSION} *{backup.OLD_EXTENSION})"
 
 
 class Stopped(Exception):
@@ -109,7 +110,7 @@ def save_backup(parent: QWidget, unsaved: bool):
     """`unsaved`: there are changes that aren't in the journal yet, so they can't be in the backup."""
     folder = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
     path, _ = QFileDialog.getSaveFileName(
-        parent, "Save a backup", f"{folder}/recap-journal-{date.today().isoformat()}{backup.EXTENSION}", FILES)
+        parent, "Save a backup", f"{folder}/afterbell-journal-{date.today().isoformat()}{backup.EXTENSION}", FILES)
     if not path:
         return
     try:
@@ -131,7 +132,7 @@ def restore_backup(parent: QWidget | None) -> bool:
     """True when a backup was chosen and everything is ready: the app then has to restart to put it in place."""
     title = "Restore a backup"
     path, _ = QFileDialog.getOpenFileName(
-        parent, title, QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation), FILES)
+        parent, title, QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation), FILES_TO_OPEN)
     if not path:
         return False
     try:

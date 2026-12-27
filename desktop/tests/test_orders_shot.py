@@ -28,7 +28,7 @@ _TEMP_ROOT = Path(tempfile.gettempdir()).resolve()
 if "config" not in sys.modules:
     WORK = Path(tempfile.mkdtemp(prefix="tj-orders-shot-")).resolve()
     os.environ["TRADING_JOURNAL_DIR"] = str(WORK)
-    os.environ["RECAP_JOURNAL_DIR"] = str(WORK)
+    os.environ["AFTERBELL_JOURNAL_DIR"] = str(WORK)
     atexit.register(shutil.rmtree, str(WORK), True)
 if str(CODE) not in sys.path:
     sys.path.insert(0, str(CODE))

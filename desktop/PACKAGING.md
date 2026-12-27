@@ -1,8 +1,8 @@
-# Installing and updating Recap Journal on Windows
+# Installing and updating Afterbell Journal on Windows
 
 ## What a new user sees
 
-They download `Recap-Journal-Setup.zip`, unpack it, and double-click **Install Recap Journal**. It needs no admin rights.
+They download `Afterbell-Journal-Setup.zip`, unpack it, and double-click **Install Afterbell Journal**. It needs no admin rights.
 
 The app isn't signed by a paid certificate, so Windows is careful with the download. What happens depends on the PC:
 
@@ -16,7 +16,7 @@ download. A zip isn't marked as downloaded on the PC it was built on, so it inst
 
 **Never tell people to switch Smart App Control off.**
 
-There are tricks that would get an unsigned installer past this, such as hiding it behind a renamed signed program. Recap
+There are tricks that would get an unsigned installer past this, such as hiding it behind a renamed signed program. Afterbell
 Journal uses none of them: malware does the same, and it would put people's trust, and the app, at risk.
 
 ## The best free next step: the Microsoft Store
@@ -47,7 +47,7 @@ The four files of a release, all of them needed each time:
 
 | File | What it is for |
 |---|---|
-| `Recap-Journal-Setup.zip` | New users (about 63 MB) |
+| `Afterbell-Journal-Setup.zip` | New users (about 63 MB) |
 | `update.json` | Tells installed apps which version is newest. Signed with the update key |
 | `app-<version>.zip` | The app's own files (about 2 MB): all that most updates download |
 | `runtime-<id>.zip` | Python and the libraries (about 53 MB): only downloaded when they changed |
@@ -61,8 +61,10 @@ then offers **Restart to update**; unsaved changes are asked about first. Otherw
 - If the new version doesn't open, the old one comes back by itself and says so. The journal is copied before a new version
   opens for the first time (`journal.before-update.db` once it has), and put back if the new version had changed its layout.
 - The app never goes to an older version, and an older version refuses a journal that a newer one has changed.
-- Installed files are in `%LOCALAPPDATA%\Programs\Recap Journal`. The journal is somewhere else (`%APPDATA%\RecapJournal`), and
+- Installed files are in `%LOCALAPPDATA%\Programs\Afterbell Journal`. The journal is somewhere else (`%APPDATA%\AfterbellJournal`), and
   removing the app in Windows' Settings leaves it alone.
+- Up to version 1.1.0 the app had another name. A copy from then keeps its folders, so its journal isn't moved, and gets the
+  new name on its shortcuts and in Windows' Settings (`take_new_name` in `update_setup.py`). Its old backups still open.
 
 ## What is in the package
 

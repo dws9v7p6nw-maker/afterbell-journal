@@ -1,4 +1,4 @@
-"""A backup: the whole journal in one .recapbackup file, and putting one back. (The windows are in backup_view.py.)
+"""A backup: the whole journal in one .afterbellbackup file, and putting one back. (The windows are in backup_view.py.)
 
 The file is a plain zip that any program opens. Nothing in it is compressed (screenshots already are), so what comes out
 can't be bigger than the file. manifest.json lists every other file with its size and SHA-256 sum.
@@ -32,7 +32,8 @@ from config import APP_VERSION, DATA_DIR, DB_PATH, SHOTS_DIR
 from db import BACKUP_DIR, FILE_NAME, SCHEMA, SCHEMA_VERSION, Database
 
 FORMAT = 1   # goes up when an older app could no longer read the file
-EXTENSION = ".recapbackup"
+EXTENSION = ".afterbellbackup"
+OLD_EXTENSION = ".recapbackup"   # what it was called up to version 1.1.0: still opens
 MANIFEST = "manifest.json"
 MAX_MANIFEST = 64 * 1024 * 1024   # bytes: far more than a lifetime of screenshots
 DATABASE, SHOTS = DB_PATH.name, SHOTS_DIR.name
@@ -46,19 +47,19 @@ MOVING = DATA_DIR / "restore-moving"   # the old journal is out: the new one is 
 SCRATCH = "restore-scratch-"           # folders that count for nothing (yet, or any more)
 LOCK = DATA_DIR / "restore.lock"       # held by the one window that is restoring
 
-NOT_A_BACKUP = "This isn’t a Recap Journal backup, or it is damaged."
-NEWER = "This backup was made by a newer version of Recap Journal. Update the app first, then restore it."
+NOT_A_BACKUP = "This isn’t an Afterbell Journal backup, or it is damaged."
+NEWER = "This backup was made by a newer version of Afterbell Journal. Update the app first, then restore it."
 DAMAGED = ("Your journal file (journal.db) is damaged, so a backup of it couldn’t be restored later. To keep everything as "
            "it is, use Open data folder and copy that folder. Its backups folder has the journal of earlier days.")
 NO_ROOM = "There isn’t enough room on your disk."
-BUSY = "Another Recap Journal window is restoring a backup. Finish there first."
+BUSY = "Another Afterbell Journal window is restoring a backup. Finish there first."
 RESTORED = "Your backup is restored. The journal you had before is in the backups folder of your data folder."
 NOT_WRITTEN = "The backup couldn’t be read back after it was written, so it wasn’t kept. Try saving it somewhere else."
 HALF_WAY = ("Your backup is being put back, but another program is holding on to a file. Nothing is lost. Restart your PC, "
-            "then open Recap Journal again and it carries on.")
+            "then open Afterbell Journal again and it carries on.")
 OUTSIDE = ("This backup can’t be restored: its journal names screenshots that aren’t plain files in the journal’s own "
-           "screenshots folder, which a backup made by Recap Journal never does. Nothing was changed.")
-NOT_RESTORED = ("The backup wasn’t restored: another program, or another Recap Journal window, is using your journal. "
+           "screenshots folder, which a backup made by Afterbell Journal never does. Nothing was changed.")
+NOT_RESTORED = ("The backup wasn’t restored: another program, or another Afterbell Journal window, is using your journal. "
                 "Nothing was changed. Close it, then restore the backup again.")
 
 
@@ -89,7 +90,7 @@ def save(target: Path, progress=_no_progress, damaged_too: bool = False):
         raise Problem("That folder is part of the journal itself. Choose another one.")
     part = target.with_name(target.name + ".part")
     try:
-        with tempfile.TemporaryDirectory(prefix="recap-backup-") as temp:
+        with tempfile.TemporaryDirectory(prefix="afterbell-backup-") as temp:
             files = {DATABASE: Path(temp) / DATABASE}
             _copy_database(files[DATABASE], damaged_too)
             files |= {f"{SHOTS}/{f.name}": f for f in sorted(SHOTS_DIR.glob("*")) if f.is_file()}

@@ -21,7 +21,7 @@ ERRORS_SHOWN = 100
 # Every connection the app makes is named here. One that is added has to be added here too.
 PRIVACY = (
     "Your journal is stored on this PC. There is no account and no tracking.",
-    "By itself, the app only gets new versions of the app (from recap-journal.vercel.app, and only when it was installed). "
+    "By itself, the app only gets new versions of the app (from afterbell-journal.vercel.app, and only when it was installed). "
     "No personal data is sent. Like any website, it can see your internet address.",
     "View on chart opens TradingView in your browser, only when you press it. The link holds the trade’s symbol and "
     "timeframe, nothing else.",
@@ -104,7 +104,7 @@ class ReportDialog(QDialog):
 
     def _save(self):
         folder = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
-        path, _ = QFileDialog.getSaveFileName(self, "Save the report", f"{folder}/recap-journal-report.txt",
+        path, _ = QFileDialog.getSaveFileName(self, "Save the report", f"{folder}/afterbell-journal-report.txt",
                                               "Text files (*.txt)")
         if not path:
             return

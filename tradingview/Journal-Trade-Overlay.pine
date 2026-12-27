@@ -1,12 +1,12 @@
 //@version=6
 // Journal Trade Overlay
 // Draws one journal trade on the chart: entry, stop (red) and take-profit (green) lines, an optional
-// partial line, and shaded risk / reward boxes like TradingView's position tool. Everything starts at the
+// partial line, and shaded risk / reward boxes. Everything starts at the
 // entry candle and stops "Box length (bars)" bars later (15 by default - see the settings): the boxes, the
 // entry / stop / take-profit / partial lines and their labels all end at the same bar. Each line is labelled
 // with its price and its R multiple. Nothing runs across the rest of the chart.
 //
-// You type the trade's numbers into the script's settings (Inputs), as they are in Recap Journal. This script only
+// You type the trade's numbers into the script's settings (Inputs), as they are in Afterbell Journal. This script only
 // draws its own lines, boxes and labels - it never touches any other drawing on your chart, and it reads no orders.
 indicator("Journal Trade Overlay", overlay = true, max_lines_count = 50, max_boxes_count = 20, max_labels_count = 50)
 

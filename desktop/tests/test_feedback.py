@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 CODE = Path(__file__).resolve().parents[1]
 if "config" not in sys.modules:
     WORK = tempfile.mkdtemp(prefix="tj-feedback-")
-    os.environ["RECAP_JOURNAL_DIR"] = WORK
+    os.environ["AFTERBELL_JOURNAL_DIR"] = WORK
 if str(CODE) not in sys.path:
     sys.path.insert(0, str(CODE))
 
@@ -39,8 +39,8 @@ class Feedback(unittest.TestCase):
         link = urlsplit(feedback.mail_link())
         self.assertEqual((link.scheme, link.path), ("mailto", "feedback@example.com"))
         asked = parse_qs(link.query)
-        self.assertEqual(asked["subject"], ["Recap Journal feedback"])
-        self.assertIn(f"(Recap Journal {config.APP_VERSION})", asked["body"][0])
+        self.assertEqual(asked["subject"], ["Afterbell Journal feedback"])
+        self.assertIn(f"(Afterbell Journal {config.APP_VERSION})", asked["body"][0])
 
     def test_it_opens_the_mail_app(self):
         with mock.patch.object(QDesktopServices, "openUrl", return_value=True) as opened, \

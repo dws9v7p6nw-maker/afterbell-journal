@@ -34,7 +34,7 @@ if "config" in sys.modules:
     _OWN_DATA_DIR = False
 else:
     WORK = Path(tempfile.mkdtemp(prefix="tj-fill-screenshot-tables-")).resolve()
-    os.environ["RECAP_JOURNAL_DIR"] = str(WORK)
+    os.environ["AFTERBELL_JOURNAL_DIR"] = str(WORK)
     _OWN_DATA_DIR = True
 atexit.register(shutil.rmtree, str(WORK), True)
 

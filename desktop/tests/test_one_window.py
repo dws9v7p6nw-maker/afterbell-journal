@@ -18,7 +18,7 @@ from unittest import mock
 CODE = Path(__file__).resolve().parents[1]
 if "config" not in sys.modules:
     WORK = tempfile.mkdtemp(prefix="tj-one-window-")
-    os.environ["RECAP_JOURNAL_DIR"] = WORK
+    os.environ["AFTERBELL_JOURNAL_DIR"] = WORK
     atexit.register(shutil.rmtree, WORK, True)
 if str(CODE) not in sys.path:
     sys.path.insert(0, str(CODE))
@@ -41,7 +41,7 @@ class OneWindow(unittest.TestCase):
     def other(self, then: str) -> subprocess.Popen:
         """Another app on the same journal, which did get it."""
         app = subprocess.Popen([sys.executable, "-B", "-c", OPEN + then], cwd=CODE, stdout=subprocess.PIPE, text=True,
-                               env={**os.environ, "RECAP_JOURNAL_DIR": str(DATA)})
+                               env={**os.environ, "AFTERBELL_JOURNAL_DIR": str(DATA)})
         self.addCleanup(app.stdout.close)
         self.addCleanup(app.wait)
         self.addCleanup(app.kill)

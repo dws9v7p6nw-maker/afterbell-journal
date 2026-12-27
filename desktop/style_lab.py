@@ -774,7 +774,7 @@ def _paint_equity(t: dict, w, values: list[float], dates: tuple[str, str], money
 def install(ns: dict):
     """Called at the end of a look file: adds the functions style.py's users expect, built from its tokens."""
     t = ns
-    folder = Path(tempfile.gettempdir()) / f"recap-journal-ui-{t['LOOK_ID']}"  # never the live app's folder
+    folder = Path(tempfile.gettempdir()) / f"afterbell-journal-ui-{t['LOOK_ID']}"  # never the live app's folder
     folder.mkdir(exist_ok=True)
 
     def asset(name: str) -> str:

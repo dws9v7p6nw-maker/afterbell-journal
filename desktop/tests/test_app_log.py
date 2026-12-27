@@ -20,7 +20,7 @@ from unittest import mock
 CODE = Path(__file__).resolve().parents[1]
 if "config" not in sys.modules:
     WORK = tempfile.mkdtemp(prefix="tj-log-")
-    os.environ["RECAP_JOURNAL_DIR"] = WORK
+    os.environ["AFTERBELL_JOURNAL_DIR"] = WORK
     atexit.register(shutil.rmtree, WORK, True)
 if str(CODE) not in sys.path:
     sys.path.insert(0, str(CODE))
@@ -162,7 +162,7 @@ class Crash(Case):
     def run_one(self, then: str) -> subprocess.CompletedProcess:
         code = f"import os, sys; sys.path.insert(0, sys.argv[1])\nimport app_log\nprint(app_log.start())\n{then}"
         return subprocess.run([sys.executable, "-B", "-X", "utf8", "-c", code, str(CODE)], capture_output=True, text=True,
-                              env={**os.environ, "RECAP_JOURNAL_DIR": str(DATA)})
+                              env={**os.environ, "AFTERBELL_JOURNAL_DIR": str(DATA)})
 
     def test_it_is_told_once(self):
         crashed = self.run_one("import faulthandler\ndef boom(): faulthandler._read_null()\nboom()")
@@ -231,7 +231,7 @@ class Report(Case):
 
 
 class About(Case):
-    DISCLAIMER = ("Recap Journal is not affiliated with or endorsed by TradingView, Tradovate or any broker or prop firm.")
+    DISCLAIMER = ("Afterbell Journal is not affiliated with or endorsed by TradingView, Tradovate, DeepCharts or any broker or prop firm.")
 
     @staticmethod
     def words(dialog: QObject) -> str:

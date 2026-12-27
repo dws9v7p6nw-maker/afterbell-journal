@@ -30,7 +30,7 @@ TMP = Path(tempfile.mkdtemp(prefix="tj-import-grouping-")).resolve()
 atexit.register(shutil.rmtree, TMP, ignore_errors=True)
 _CONFIG_WAS_LOADED = "config" in sys.modules      # another test file in the same run got there first
 if not _CONFIG_WAS_LOADED:
-    os.environ["RECAP_JOURNAL_DIR"] = str(TMP)
+    os.environ["AFTERBELL_JOURNAL_DIR"] = str(TMP)
 for _p in (str(TESTS), str(CODE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)

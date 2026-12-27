@@ -4,7 +4,7 @@ them to journal trades, which position may become a new trade, and what is writt
 Run (from anywhere):
     python -I -B -X utf8 -m unittest discover -s tests -p "test_fill_review.py" -v
 
-Nothing here opens the live journal: RECAP_JOURNAL_DIR points at a temporary folder before any app module is
+Nothing here opens the live journal: AFTERBELL_JOURNAL_DIR points at a temporary folder before any app module is
 imported, every database is a new file inside it.
 
 The rows are written the way a table is handed over: every cell as text, exactly
@@ -32,7 +32,7 @@ atexit.register(shutil.rmtree, ROOT, ignore_errors=True)
 _CONFIG_WAS_LOADED = "config" in sys.modules   # another test module of the same run got there first
 if not _CONFIG_WAS_LOADED:
     (ROOT / "data").mkdir()
-    os.environ["RECAP_JOURNAL_DIR"] = str(ROOT / "data")
+    os.environ["AFTERBELL_JOURNAL_DIR"] = str(ROOT / "data")
 for _path in (str(TESTS), str(CODE)):
     if _path not in sys.path:
         sys.path.insert(0, _path)

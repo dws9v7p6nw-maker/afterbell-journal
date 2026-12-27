@@ -1,4 +1,4 @@
-Recap Journal uses the parts below. Thank you to the people who make them.
+Afterbell Journal uses the parts below. Thank you to the people who make them.
 
 Qt and PySide6 (Qt for Python)
   Copyright The Qt Company Ltd and other contributors. Used under the GNU Lesser General Public License, version 3: see

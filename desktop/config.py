@@ -1,7 +1,6 @@
 """App-wide settings. Edit this file to customise the journal."""
 from __future__ import annotations
 
-import os
 import re
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -9,10 +8,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import home_zone
+import update_launcher
 
-APP_NAME = "Recap Journal"
-APP_VERSION = "1.1.0"
-DISCLAIMER = "Recap Journal is not affiliated with or endorsed by TradingView, Tradovate or any broker or prop firm."
+APP_NAME = "Afterbell Journal"
+APP_VERSION = "1.2.0"
+DISCLAIMER = "Afterbell Journal is not affiliated with or endorsed by TradingView, Tradovate, DeepCharts or any broker or prop firm."
 CURRENCY = "$"
 # Where new versions come from: update.json and the packages it names, on a download site (see PACKAGING.md).
 # Empty = the app doesn't look for updates, and says so. It is off here: a copy built from this code must never be
@@ -23,11 +23,9 @@ UPDATE_URL = ""
 FEEDBACK_EMAIL = ""
 
 # Everything lives here: journal.db plus a screenshots/ folder.
-# Set the RECAP_JOURNAL_DIR environment variable to store it somewhere else.
-DATA_DIR = Path(
-    os.environ.get("RECAP_JOURNAL_DIR")
-    or Path(os.environ.get("APPDATA", Path.home())) / "RecapJournal"
-)
+# Set the AFTERBELL_JOURNAL_DIR environment variable to store it somewhere else.
+# (A journal made before version 1.2.0, when the app had another name, stays in the folder it was in.)
+DATA_DIR = update_launcher.data_folder()
 DB_PATH = DATA_DIR / "journal.db"
 SHOTS_DIR = DATA_DIR / "screenshots"
 

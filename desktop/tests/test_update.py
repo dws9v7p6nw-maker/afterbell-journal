@@ -32,7 +32,7 @@ from unittest import mock
 CODE = Path(__file__).resolve().parents[1]
 if "config" not in sys.modules:
     WORK = tempfile.mkdtemp(prefix="tj-update-")
-    os.environ["RECAP_JOURNAL_DIR"] = WORK
+    os.environ["AFTERBELL_JOURNAL_DIR"] = WORK
     atexit.register(shutil.rmtree, WORK, True)
 if str(CODE) not in sys.path:
     sys.path.insert(0, str(CODE))
@@ -199,7 +199,7 @@ class Downloading(Server):
         self.release()
         path, headers = self.asked[0]
         self.assertEqual(path, "/update.json")
-        self.assertEqual(headers.pop("User-Agent"), "RecapJournal")
+        self.assertEqual(headers.pop("User-Agent"), "AfterbellJournal")
         self.assertEqual(set(headers), {"Host", "Accept-Encoding", "Connection"})
 
     def test_a_file_that_isnt_right(self):
@@ -292,7 +292,7 @@ class Launcher(Case):
         self.said: list[str] = []
         self.journal = self.folder / "journal" / "journal.db"
         self.journal.parent.mkdir()
-        environment = mock.patch.dict(os.environ, {"RECAP_JOURNAL_DIR": str(self.journal.parent)})
+        environment = mock.patch.dict(os.environ, {"AFTERBELL_JOURNAL_DIR": str(self.journal.parent)})
         environment.start()
         self.addCleanup(environment.stop)
         self.write("CREATE TABLE t (x)", "INSERT INTO t VALUES ('mine')", "PRAGMA user_version = 17")
@@ -326,8 +326,24 @@ class Launcher(Case):
         return root
 
     def test_the_journal_is_where_the_app_has_it(self):
-        with mock.patch.dict(os.environ, {"RECAP_JOURNAL_DIR": str(config.DATA_DIR)}):
+        with mock.patch.dict(os.environ, {"AFTERBELL_JOURNAL_DIR": str(config.DATA_DIR)}):
             self.assertEqual(installed.journal(), config.DB_PATH)
+
+    def test_a_journal_made_under_the_old_name_stays_where_it_is(self):
+        new, old = self.folder / "AfterbellJournal", self.folder / "RecapJournal"
+        with mock.patch.dict(os.environ, {"APPDATA": str(self.folder)}):
+            for name in ("AFTERBELL_JOURNAL_DIR", "RECAP_JOURNAL_DIR"):
+                os.environ.pop(name, None)
+            self.assertEqual(installed.data_folder(), new)   # a new user
+            old.mkdir()
+            (old / "journal.db").write_bytes(b"trades")
+            self.assertEqual(installed.data_folder(), old)
+            new.mkdir()   # an empty folder doesn't hide it
+            self.assertEqual(installed.data_folder(), old)
+            (new / "journal.db").write_bytes(b"trades")
+            self.assertEqual(installed.data_folder(), new)
+            os.environ["RECAP_JOURNAL_DIR"] = str(self.folder / "own")
+            self.assertEqual(installed.data_folder(), self.folder / "own")
 
     def test_a_new_version_opens(self):
         root = self.updated(self.OPENS)
@@ -445,7 +461,7 @@ class Launcher(Case):
 
 
 class Setup(Case):
-    REGISTRY = r"Software\RecapJournalTests"
+    REGISTRY = r"Software\AfterbellJournalTests"
 
     def setUp(self):
         super().setUp()
@@ -454,13 +470,69 @@ class Setup(Case):
         (self.files / "launcher" / "update_launcher.py").write_text("x")
         self.patch(update_setup, "HERE", self.files / "launcher")
         self.registry = rf"{self.REGISTRY}-{os.getpid()}"
-        self.to = update_setup.Places(self.folder / "Recap Journal", (self.folder / "Desk" / "Recap Journal.lnk",),
+        self.to = update_setup.Places(self.folder / "Afterbell Journal", (self.folder / "Desk" / "Afterbell Journal.lnk",),
                                       self.registry)
         self.addCleanup(self.remove_key)
 
     def remove_key(self):
         with contextlib.suppress(FileNotFoundError):
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, self.registry)
+
+    def under_the_old_name(self) -> update_setup.Places:
+        """Installs 1.0.0 as it was when the app had another name; returns the places as they are now."""
+        desk, old_key = self.folder / "Desk", self.registry + "-old"
+        old = update_setup.Places(self.folder / "Recap Journal", (desk / "Recap Journal.lnk", desk / "Start.lnk"), old_key)
+        self.packages("1.0.0")
+        update_setup.install(self.files, old, say=lambda _text: None)
+        (desk / "Start.lnk").unlink()   # the user removed this one
+
+        def remove():
+            with contextlib.suppress(FileNotFoundError):
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, old_key)
+        self.addCleanup(remove)
+        return update_setup.Places(old.root, (desk / "Afterbell Journal.lnk", desk / "Start new.lnk"), self.registry,
+                                   old.shortcuts, old_key)
+
+    def assert_new_name(self, to: update_setup.Places, shortcuts: list[str]):
+        self.assertEqual(sorted(p.name for p in to.shortcuts[0].parent.iterdir()), shortcuts)
+        self.assertIn(str(to.root / "launcher").encode("utf-16-le"), to.shortcuts[0].read_bytes())
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, to.registry) as key:
+            self.assertEqual(winreg.QueryValueEx(key, "DisplayName")[0], "Afterbell Journal")
+            self.assertEqual(winreg.QueryValueEx(key, "InstallLocation")[0], str(to.root))
+        with self.assertRaises(FileNotFoundError):
+            winreg.OpenKey(winreg.HKEY_CURRENT_USER, to.old_registry)
+
+    def test_an_update_gives_an_old_install_the_new_name(self):
+        to = self.under_the_old_name()
+        app = self.folder / "new app"
+        app.mkdir()
+        for name in ("update_launcher.py", "update_setup.py"):
+            (app / name).write_text(f"new {name}")
+        update_setup.take_new_name(to, app)
+        self.assert_new_name(to, ["Afterbell Journal.lnk"])
+        self.assertEqual((to.root / "launcher" / "update_setup.py").read_text(), "new update_setup.py")
+        self.assertEqual(installed.current(to.root)["version"], "1.0.0")
+        to.shortcuts[0].unlink()
+        update_setup.take_new_name(to, app)   # done once: a shortcut that the user removes stays away
+        self.assertFalse(to.shortcuts[0].exists())
+
+    def test_the_installer_goes_over_an_old_install(self):
+        to = self.under_the_old_name()
+        self.packages("1.2.0")
+        update_setup.install(self.files, to, say=lambda _text: None)
+        self.assert_new_name(to, ["Afterbell Journal.lnk", "Start new.lnk"])
+        self.assertEqual(installed.current(to.root), {"version": "1.2.0", "previous": "1.0.0", "failed": ""})
+        update_setup.uninstall(to)
+        self.assertEqual(list(to.shortcuts[0].parent.iterdir()), [])
+
+    def test_which_folder_it_is_installed_in(self):
+        programs = self.folder / "Programs"
+        with mock.patch.dict(os.environ, {"LOCALAPPDATA": str(self.folder)}):
+            self.assertEqual(update_setup.places().root, programs / "Afterbell Journal")
+            for name in ("Recap Journal", "Afterbell Journal"):   # an old install; then a new one as well
+                (programs / name).mkdir(parents=True)
+                (programs / name / "current.json").write_text("{}")
+                self.assertEqual(update_setup.places().root, programs / name)
 
     def packages(self, version: str):
         for old in self.files.glob("*.zip"):
@@ -476,10 +548,10 @@ class Setup(Case):
         self.assertEqual(self.install("1.0.0"), "1.0.0")
         self.assertEqual(installed.current(self.to.root), {"version": "1.0.0", "previous": "", "failed": ""})
         link = self.to.shortcuts[0].read_bytes()
-        for text in ("pythonw.exe", "update_launcher.py", "RecapJournal.App"):
+        for text in ("pythonw.exe", "update_launcher.py", "AfterbellJournal.App"):
             self.assertIn(text.encode("utf-16-le"), link)
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.registry) as key:
-            self.assertEqual(winreg.QueryValueEx(key, "DisplayName")[0], "Recap Journal")
+            self.assertEqual(winreg.QueryValueEx(key, "DisplayName")[0], "Afterbell Journal")
             self.assertTrue(winreg.QueryValueEx(key, "UninstallString")[0].endswith('update_setup.py" remove'))
         self.install("1.0.0")   # a repair
         self.assertEqual(installed.current(self.to.root)["previous"], "")
@@ -504,7 +576,7 @@ class Setup(Case):
         self.install("1.0.0")
         with open(self.to.root / "app" / "1.0.0" / "build.json"):
             for work in (lambda: self.install("1.0.0"), lambda: update_setup.uninstall(self.to)):
-                with self.assertRaisesRegex(update_setup.Problem, "Close Recap Journal"):
+                with self.assertRaisesRegex(update_setup.Problem, "Close Afterbell Journal"):
                     work()
         self.assertTrue(self.to.shortcuts[0].exists())
         self.assertEqual(installed.runtime_of(self.to.root, "1.0.0"), "aaaaaaaa")

@@ -654,7 +654,7 @@ class Database:
         """Inside a save: the times being saved are on this window's clock, so it must still be the journal's. And it must
         still be this version's: an update may have changed what a trade is made of."""
         if self.conn.execute("PRAGMA user_version").fetchone()[0] > SCHEMA_VERSION:
-            raise ValueError("a newer version of Recap Journal has been opened since. Close this window and open the app "
+            raise ValueError("a newer version of Afterbell Journal has been opened since. Close this window and open the app "
                              "again first")
         if self.setting("time_zone") != home_zone.name():
             raise ValueError("the journal’s time zone was changed in another window of the app. Close the app and open "
@@ -754,9 +754,9 @@ class Database:
             self.conn.execute(f"PRAGMA application_id = {APP_ID}")
             return
         if app_id != APP_ID:
-            problem = "It was made by a different app, not by Recap Journal, so it can't be opened here."
+            problem = "It was made by a different app, not by Afterbell Journal, so it can't be opened here."
         elif version > SCHEMA_VERSION:
-            problem = "It was last used with a newer version of Recap Journal. Install the newest version to open it."
+            problem = "It was last used with a newer version of Afterbell Journal. Install the newest version to open it."
         else:
             return
         self.conn.close()
@@ -785,9 +785,9 @@ class Database:
                 part.unlink(missing_ok=True)
             log_error("copying the journal before bringing it up to this version")
             self.conn.close()
-            raise RuntimeError("Your journal needs a small change for this version of Recap Journal, and a safety copy is "
+            raise RuntimeError("Your journal needs a small change for this version of Afterbell Journal, and a safety copy is "
                                f"made first. That copy couldn't be made ({e}), so nothing in your journal was changed.\n\n"
-                               "Make some room on your PC and open Recap Journal again.") from e
+                               "Make some room on your PC and open Afterbell Journal again.") from e
 
     def _migration_problem(self, before: dict[str, int], version: int) -> str:
         """What is wrong with the journal after its steps ran, or "" when nothing is."""
@@ -836,7 +836,7 @@ class Database:
                 self.conn.rollback()
             log_error(f"bringing the journal from layout {version} up to {SCHEMA_VERSION}")
             self.conn.close()
-            raise RuntimeError("Your journal couldn't be brought up to this version of Recap Journal, so nothing in it was "
+            raise RuntimeError("Your journal couldn't be brought up to this version of Afterbell Journal, so nothing in it was "
                                f"changed ({e}).\n\nA copy of it from before is kept in {copy}.") from e
 
     # ---- tags -------------------------------------------------------------

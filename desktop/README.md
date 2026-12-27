@@ -1,11 +1,11 @@
-# Recap Journal for Windows
+# Afterbell Journal for Windows
 
 A trading journal for Windows (Python + PySide6 + SQLite). Everything is stored on your PC.
 
 ## Running it
 
 1. Install Python 3.10+ from python.org (tick **Add python.exe to PATH**).
-2. Double-click **Recap Journal.bat**. The first launch installs PySide6 into a private `.venv` folder; after that it opens straight away.
+2. Double-click **Afterbell Journal.bat**. The first launch installs PySide6 into a private `.venv` folder; after that it opens straight away.
 
 ## Installed app
 
@@ -13,17 +13,17 @@ People who just want to use it install a package that brings its own Python. How
 
 ## Where your data lives
 
-`%APPDATA%\RecapJournal\` — `journal.db` (SQLite) and `screenshots\`. Use **File → Open data folder** to get there. Every trade is written to disk the moment you press Save (the review flag saves the moment you click it), so nothing is lost when you close or restart. Opening the app a second time shows the window that is open already (`one_window.py`): two would save over each other's changes. If you close with unsaved edits, the app asks first. The first time you open the app each day it also keeps a dated copy in `backups\` (the last 14). **File → Export trades to CSV…** gives you a spreadsheet copy.
+`%APPDATA%\AfterbellJournal\` — `journal.db` (SQLite) and `screenshots\`. Use **File → Open data folder** to get there. Every trade is written to disk the moment you press Save (the review flag saves the moment you click it), so nothing is lost when you close or restart. Opening the app a second time shows the window that is open already (`one_window.py`): two would save over each other's changes. If you close with unsaved edits, the app asks first. The first time you open the app each day it also keeps a dated copy in `backups\` (the last 14). **File → Export trades to CSV…** gives you a spreadsheet copy.
 
 ## Backups
 
-- **File → Save a backup…** puts your whole journal in one `.recapbackup` file: trades, missed reads, screenshots and settings. Keep a copy somewhere else than on this PC.
+- **File → Save a backup…** puts your whole journal in one `.afterbellbackup` file: trades, missed reads, screenshots and settings. Keep a copy somewhere else than on this PC.
 - **File → Restore a backup…** checks the file, saves a backup of the journal you have now in `backups\`, and puts the other one in its place while the app restarts. If that is interrupted, the next start finishes it. A new journal's first window has it too.
 - The file is a plain zip (`backup.py`), so its `journal.db` and `screenshots\` can always be taken out by hand.
 
 ## When something goes wrong
 
-Errors, crashes and what each import did are written to `recap-journal.log` in the data folder (`app_log.py`). It stays on your PC. **Help → Save a report for the developer…** shows, and then saves, a short text without any trades, notes, prices or names, for you to send yourself.
+Errors, crashes and what each import did are written to `afterbell-journal.log` in the data folder (`app_log.py`). It stays on your PC. **Help → Save a report for the developer…** shows, and then saves, a short text without any trades, notes, prices or names, for you to send yourself.
 
 ## Tabs
 

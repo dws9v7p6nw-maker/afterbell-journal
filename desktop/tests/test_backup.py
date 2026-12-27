@@ -25,7 +25,7 @@ from unittest import mock
 CODE = Path(__file__).resolve().parents[1]
 if "config" not in sys.modules:
     WORK = tempfile.mkdtemp(prefix="tj-backup-")
-    os.environ["RECAP_JOURNAL_DIR"] = WORK
+    os.environ["AFTERBELL_JOURNAL_DIR"] = WORK
     atexit.register(shutil.rmtree, WORK, True)
 if str(CODE) not in sys.path:
     sys.path.insert(0, str(CODE))
@@ -103,7 +103,7 @@ class Case(unittest.TestCase):
         db.close()
         for file, text in (("look.json", '{"look": "classic"}'), ("news_settings.json", f'{{"currencies": ["{name}"]}}'),
                            ("old_cache.json", "cache"), ("news_cache.json", "cache"), ("other-program.bin", "secret"),
-                           ("recap-journal.log", "log"), ("paid_reads.jsonl", '{"trade_id": 3, "cost": 0.04}')):
+                           ("afterbell-journal.log", "log"), ("paid_reads.jsonl", '{"trade_id": 3, "cost": 0.04}')):
             (DATA / file).write_text(text, encoding="utf-8")
         return journal()
 
@@ -157,7 +157,7 @@ class RoundTrip(Case):
         before = self.fill("New", shots=2)
         self.restore(old)
         self.assertNotEqual(journal(), before)
-        kept, = (DATA / "backups").glob("before-restore-*.recapbackup")
+        kept, = (DATA / "backups").glob("before-restore-*.afterbellbackup")
         self.restore(kept)
         self.assertEqual(journal(), before)
 
@@ -227,7 +227,7 @@ class RoundTrip(Case):
                  "QApplication.exec = staticmethod(run)\n"
                  "runpy.run_path(sys.argv[1], run_name='__main__')\n")
         done = subprocess.run([sys.executable, "-B", "-X", "utf8", "-c", start, str(CODE / "main.py")], cwd=CODE, text=True,
-                              encoding="utf-8", capture_output=True, env={**os.environ, "RECAP_JOURNAL_DIR": str(DATA)})
+                              encoding="utf-8", capture_output=True, env={**os.environ, "AFTERBELL_JOURNAL_DIR": str(DATA)})
         self.assertEqual((done.returncode, done.stdout.splitlines()[-2:]), (0, [backup.RESTORED, "classic True"]), done.stderr)
         self.assertEqual(journal()[1], before[1])
         self.assertEqual(rows(config.DB_PATH)["trades"], before[0]["trades"])
@@ -363,7 +363,7 @@ class Refused(Case):
 
     def made(self, holds: dict | None = None, how=zipfile.ZIP_STORED, **about) -> Path:
         files = self.files if holds is None else holds
-        path = self.out / "made.recapbackup"
+        path = self.out / "made.afterbellbackup"
         manifest = {"format": 1, "app": "1.0.0", "made": "2026-12-05 10:00", "files": {
             n: {"size": len(b), "sha256": hashlib.sha256(b).hexdigest()} for n, b in files.items()}, **about}
         with zipfile.ZipFile(path, "w", how) as file:
@@ -395,7 +395,7 @@ class Refused(Case):
 
     def test_damaged_anywhere(self):
         good = self.path.read_bytes()
-        bad = self.out / "bad.recapbackup"
+        bad = self.out / "bad.afterbellbackup"
         for n in range(0, len(good), len(good) // 60):
             bad.write_bytes(good[:n] + bytes([good[n] ^ 0x55]) + good[n + 1:])
             with self.subTest(byte=n):
@@ -411,7 +411,7 @@ class Refused(Case):
 
     def test_not_a_backup(self):
         for data in (b"", b"hello", b"PK\5\6" + bytes(18)):
-            other = self.out / "other.recapbackup"
+            other = self.out / "other.afterbellbackup"
             other.write_bytes(data)
             self.refused(other)
         self.refused(self.made({}))
@@ -487,7 +487,7 @@ class DamagedJournal(Case):
     def test_not_into_the_journal_itself(self):
         self.fill()
         with self.assertRaisesRegex(backup.Problem, "another"):
-            backup.save(config.SHOTS_DIR / "a.recapbackup")
+            backup.save(config.SHOTS_DIR / "a.afterbellbackup")
 
 
 class Checking(Case):
@@ -533,7 +533,7 @@ class Windows(Case):
     def setUp(self):
         super().setUp()
         self.before = self.fill()
-        self.path = self.out / "mine.recapbackup"
+        self.path = self.out / "mine.afterbellbackup"
         self.patch(QFileDialog, "getSaveFileName", return_value=(str(self.path), ""))
         self.patch(QFileDialog, "getOpenFileName", return_value=(str(self.path), ""))
         self.said = self.patch(QMessageBox, "information")

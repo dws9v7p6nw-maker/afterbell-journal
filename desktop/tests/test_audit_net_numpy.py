@@ -82,7 +82,7 @@ print(time_reader._hsv(price_reader.to_array(picture))[0].shape, time_reader.np 
 
 def run(code: str) -> list[str]:
     with tempfile.TemporaryDirectory(prefix="tj-numpy-") as data:
-        env = dict(os.environ, RECAP_JOURNAL_DIR=data, QT_QPA_PLATFORM="offscreen")
+        env = dict(os.environ, AFTERBELL_JOURNAL_DIR=data, QT_QPA_PLATFORM="offscreen")
         done = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "-c", code], cwd=CODE, env=env,
                               capture_output=True, text=True, encoding="utf-8", timeout=120)
     if done.returncode:
