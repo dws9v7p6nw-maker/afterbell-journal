@@ -1650,7 +1650,7 @@ def linked_trade(f: Fill, in_journal: dict[str, int]) -> int | None:
     return in_journal.get(f.key)
 
 
-# A fill is also known by its order number, whatever key it was stored under: earlier versions read CSV files too, and stored
+# A fill is also known by its order number, whatever key it was stored under: a CSV import stores
 # the same order numbers under keys of their own ("csv:..."), and an order first seen partly filled gets another key once it is
 # completely filled (the quantity and average price are part of the key).
 ORDER_SAME_SECONDS = 600  # a short order number (1, 2, 3...) can come round again: it only counts this close in time

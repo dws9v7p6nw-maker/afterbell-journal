@@ -164,7 +164,7 @@ CREATE TABLE IF NOT EXISTS trade_fills (
     price     REAL    NOT NULL,
     filled_at TEXT    NOT NULL,              -- the journal's time, 'YYYY-MM-DD HH:MM:SS'
     order_id  TEXT    NOT NULL DEFAULT '',
-    read_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    synced_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_trade_fills_trade ON trade_fills (trade_id);
 

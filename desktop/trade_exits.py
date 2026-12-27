@@ -1,5 +1,5 @@
-"""How a trade went: what its exits were, told the way a trader would. One place for every route (the fill review, the
-trade page), so the same fills always give the same partials, outcome and words.
+"""How a trade went: what its exits were, told the way a trader would. One place for every route (the fill review, the CSV
+imports, the trade page), so the same fills always give the same partials, outcome and words.
 
 Pure: no Qt, no database, no file. It only knows exits that really happened. Planned targets are never exits: those that
 weren't reached are named as such.

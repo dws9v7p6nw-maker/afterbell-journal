@@ -1,5 +1,5 @@
-"""Open trades (db.Trade.is_open, closing.py): a position read while it is still open becomes a trade, and the next screenshot
-after it closes (or you) fills in how it ended. Never a second trade, never a made-up result.
+"""Open trades (db.Trade.is_open, closing.py): a position synced while it is still open becomes a trade, and the next sync
+after it closes (or a CSV file, or you) fills in how it ended. Never a second trade, never a made-up result.
 
 Run (from anywhere):
     python -I -B -X utf8 -m unittest discover -s tests -p "test_open_trades.py" -v
@@ -14,6 +14,7 @@ import csv
 import re
 import sys
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -23,10 +24,13 @@ for _p in (str(TESTS), str(TESTS.parent)):
         sys.path.insert(0, _p)
 
 import test_fill_review_dialog as dialogs  # noqa: E402  (first: it sets the data folder and the one QApplication)
+import test_positions as files  # noqa: E402
 from test_tracking import BUY, CANCELLED, DAY, SELL, WORKING, at, o, payload  # noqa: E402
 
 import fill_review as fs  # noqa: E402
+import import_view  # noqa: E402
 import journal_view  # noqa: E402
+import trade_import as ti  # noqa: E402
 from db import CLOSED_MEANWHILE, DELETED_MEANWHILE, Database, Trade, TradeExit  # noqa: E402
 from fill_review_view import NEW_TRADE, FillReviewDialog  # noqa: E402
 
@@ -574,6 +578,7 @@ class LeftOut(Case):
                     "to review": len(db.trades("WHERE needs_review = 1")), "symbols": sum(db.symbol_usage().values()),
                     "accounts": sum(db.account_usage().values()), "export": exported}
         self.assertEqual(set(seen().values()), {0}, seen())
+        self.assertEqual(ti.unfinished_count(db), 0)
         self.assertEqual(len(db.trades_in_month(*month)), 1)   # the Journal's list has it
         self.bring(CLOSED)
         self.assertEqual(set(seen().values()), {1}, seen())
@@ -602,6 +607,369 @@ class LeftOut(Case):
         kept = Database(copy)
         self.addCleanup(kept.conn.close)
         self.assertEqual(kept.trades(open_too=True), self.db.trades(open_too=True))
+
+
+# ---- closed by a CSV file -----------------------------------------------------------------------------------------
+
+class FileCase(Case):
+    def file(self, route, orders) -> tuple:
+        """What a route of test_positions hands to the import: (the table, its format, the other choices)."""
+        taken = []
+        real = ti.parse
+        with mock.patch.object(ti, "parse", side_effect=lambda table, fmt, **how: taken.append((table, fmt, how))
+                               or real(table, fmt, **how)):
+            route(orders)
+        return taken[0]
+
+    def preview(self, route, orders, **more) -> ti.Preview:
+        table, fmt, how = self.file(route, orders)
+        return ti.preview(table, fmt, self.db, **how, **more)
+
+
+class ClosedByAFile(FileCase):
+    ROUTES = files.ROUTES[1:]   # (the first is the screenshot import)
+
+    def fresh(self):
+        super().setUp()
+        return self.opened()
+
+    def test_every_kind_of_file_closes_it_and_never_makes_a_second_trade(self):
+        for route in self.ROUTES:
+            for ticked in (False, True):
+                with self.subTest(route.__name__, ticked=ticked):
+                    tid = self.fresh().id
+                    pv = self.preview(route, CLOSED)
+                    (c,) = pv.candidates
+                    self.assertIsNotNone(c.update, c.reason)
+                    self.assertIsNotNone(c.update.closes, c.update.nothing)
+                    c.include = ticked
+                    saved = ti.save(self.db, pv.candidates, backup=False, updates=[] if ticked else [c.update])
+                    self.assertEqual((saved.trade_ids, saved.updated_ids, saved.update_skipped), ([], [tid], []))
+                    self.assertEqual(saved.closed_ids, [tid])
+                    self.assertClosed(self.only())
+                    self.assertEqual(self.only().stop_price, 4090.0)
+                    self.assertEqual(sum(r["qty"] for r in self.db.trade_fills(tid)), 4)
+                    # neither the file again nor a later sync finds anything new
+                    again = self.preview(route, CLOSED)
+                    self.assertEqual([c.status for c in again.candidates], [ti.DUPLICATE])
+                    before = self.only()
+                    self.bring(CLOSED)
+                    self.assertEqual(self.only().pnl, before.pnl)
+                    self.assertEqual(sum(r["qty"] for r in self.db.trade_fills(tid)), 4)
+
+    def test_a_file_that_starts_after_its_entry(self):
+        for route in (files.tradovate_fills, files.tradovate_orders, files.generic_fills):
+            with self.subTest(route.__name__):
+                tid = self.fresh().id
+                pv = self.preview(route, [OUT_1, OUT_2])
+                (c,) = pv.candidates
+                ti.save(self.db, pv.candidates, backup=False, updates=[c.update])
+                self.assertEqual(self.only().id, tid)
+                self.assertClosed(self.only())
+
+    def test_the_window_too_reads_a_file_that_starts_after_its_entry(self):
+        """The Import window builds its own preview: it has to know the trade is open as well, or the file's first
+        exits read as a short of their own, and every trade after them is paired wrong."""
+        later = [o(6, BUY, "Market", 2, 4120, "10:00:00"), o(7, SELL, "Market", 2, 4125, "10:30:00")]   # +$100
+        for route in (files.tradovate_fills, files.tradovate_orders):
+            with self.subTest(route.__name__):
+                tid = self.fresh().id
+                table, _fmt, _how = self.file(route, [OUT_1, OUT_2, *later])
+                dlg = import_view.ImportDialog(self.db, table, "tradovate")
+                self.addCleanup(dlg.deleteLater)
+                self.assertEqual(dlg.fill_in.text(), "Close 1 trade still open in your journal")
+                self.assertEqual([(c.direction, c.entry_price, c.include) for _tick, c in dlg._ticks],
+                                 [("long", 4100.0, False), ("long", 4120.0, True)])
+                with mock.patch.object(import_view.QMessageBox, "information"), \
+                        mock.patch.object(import_view.QMessageBox, "warning"):
+                    dlg._import()
+                first, second = sorted(self.db.trades(open_too=True), key=lambda t: t.trade_time)
+                self.assertEqual(first.id, tid)
+                self.assertClosed(first)
+                self.assertEqual((second.is_open, second.entry_price, second.exit_price, second.pnl),
+                                 (False, 4120.0, 4125.0, 100.0))
+
+    def test_a_file_saved_to_another_account_does_not_go_on_with_it(self):
+        """The same contract, open on one journal account (a Paper trade, say) and traded the other way round on another
+        account in the file: that is a trade of its own, never the open one's exit."""
+        short = [o(6, SELL, "Market", 1, 4120, "10:00:00"), o(7, BUY, "Market", 1, 4115, "10:30:00")]   # +$50
+        t = self.opened()
+        other = self.db.add_account("Real", 50000)
+        pv = self.preview(files.tradovate_fills, short, account_ids={files.ACCOUNT: other})
+        self.assertEqual([(c.status, c.direction, c.entry_price, c.exit_price, c.include) for c in pv.candidates],
+                         [(ti.NEW, "short", 4120.0, 4115.0, True)])
+        ti.save(self.db, pv.candidates, {files.ACCOUNT: other}, backup=False)
+        self.assertEqual(self.db.trade(t.id), t)
+        (made,) = [x for x in self.db.trades(open_too=True) if x.id != t.id]
+        self.assertEqual((made.account_id, made.entry_price, made.exit_price, made.pnl), (other, 4120.0, 4115.0, 50.0))
+        # saved to the account it is open on, the file goes on with the open trade (and doesn't end flat then)
+        pv = self.preview(files.tradovate_fills, short, account_ids={files.ACCOUNT: t.account_id})
+        self.assertEqual([(c.status, c.direction, c.entries[0].price) for c in pv.candidates],
+                         [(ti.OPEN, "long", 4100.0)])
+
+    def test_the_window_reads_the_file_again_for_the_account_picked(self):
+        short = [o(6, SELL, "Market", 1, 4120, "10:00:00"), o(7, BUY, "Market", 1, 4115, "10:30:00")]
+        t = self.opened()
+        other = self.db.add_account("Real", 50000)
+        table, _fmt, _how = self.file(files.tradovate_fills, short)
+        dlg = import_view.ImportDialog(self.db, table, "tradovate")
+        self.addCleanup(dlg.deleteLater)
+        rows = lambda: [(c.direction, c.entry_price, c.include) for _tick, c in dlg._ticks]  # noqa: E731
+        self.assertEqual(rows(), [])   # on the open trade's account the file goes on with it, and doesn't end flat
+        box = dlg._account_boxes[files.ACCOUNT]
+        box.setCurrentIndex(box.findData(other))
+        self.assertEqual(rows(), [("short", 4120.0, True)])
+        self.assertNotIn("doesn’t end flat", dlg.warnings.text())
+        with mock.patch.object(import_view.QMessageBox, "information"),                 mock.patch.object(import_view.QMessageBox, "warning"):
+            dlg._import()
+        self.assertEqual(self.db.trade(t.id), t)
+        (made,) = [x for x in self.db.trades(open_too=True) if x.id != t.id]
+        self.assertEqual((made.account_id, made.entry_price, made.exit_price, made.pnl), (other, 4120.0, 4115.0, 50.0))
+
+    def test_a_file_made_while_it_was_open_closes_nothing(self):
+        t = self.opened()
+        pv = self.preview(files.tradovate_fills, [ENTRY, OUT_1])
+        ti.save(self.db, pv.candidates, backup=False, updates=[c.update for c in pv.candidates if c.update])
+        self.assertEqual(self.only(), t)
+
+    def test_one_made_after_a_flip_leaves_the_new_trade_alone(self):
+        flip = o(2, SELL, "Market", 3, 4105, "09:10:00")
+        stop = o(3, BUY, "Stop Loss", 1, 4115, "09:10:00", WORKING)
+        for route in self.ROUTES:
+            with self.subTest(route.__name__):
+                super().setUp()
+                self.bring([ENTRY, flip, stop], "09:25:00")
+                (short,) = [t for t in self.db.trades(open_too=True) if t.is_open]
+                pv = self.preview(route, [ENTRY, flip])
+                ti.save(self.db, pv.candidates, backup=False, updates=[c.update for c in pv.candidates if c.update])
+                self.assertEqual(self.db.trade(short.id), short)
+
+    def test_a_file_that_cant_show_what_is_still_open_asks_first(self):
+        """2 of 3 are out. A file of closed pairs looks the same as if that was all of it."""
+        partly = [o(1, BUY, "Market", 3, 4100, "09:00:00"), OUT_1, OUT_2]
+        for route in (files.tradovate_performance, files.tradovate_positions):
+            with self.subTest(route.__name__):
+                tid = self.fresh().id
+                table, _fmt, _how = self.file(route, partly)
+                dlg = import_view.ImportDialog(self.db, table, "tradovate")
+                self.addCleanup(dlg.deleteLater)
+                self.assertFalse(dlg.fill_in.isChecked())
+                self.assertIn("only if you’re out of the whole position", dlg.fill_in.text())
+                self.assertEqual((dlg.rows.item(0, import_view.C_STATUS).text(), dlg.go.isEnabled()),
+                                 (import_view.OPEN_HERE, False))
+                (tick, _c), = dlg._ticks
+                self.assertEqual((dlg.go.text(), tick.toolTip()),       # the way forward
+                                 ("Close 0 trades", "Use the box above the list to close this trade"))
+                dlg.fill_in.setChecked(True)
+                self.assertEqual((dlg.rows.item(0, import_view.C_STATUS).text(), dlg.go.text()),
+                                 (import_view.CLOSES_IT, "Close 1 trade"))
+                # ticked by mistake: the next sync that sees the rest of it puts it right
+                with mock.patch.object(import_view.QMessageBox, "information"):
+                    dlg._import()
+                last = o(9, SELL, "Market", 1, 4103, "09:40:00")
+                self.bring(partly + [last, STOP_GONE])
+                self.assertEqual((self.only().id, self.only().pnl, self.only().contracts), (tid, 180.0, 3.0))
+
+    def test_one_it_was_added_to_since_is_still_that_trade(self):
+        """Its average price has moved a long way by the time it closed: what it opened with tells."""
+        for route in self.ROUTES:
+            with self.subTest(route.__name__):
+                tid = self.fresh().id
+                more = [o(6, BUY, "Market", 2, 4125, "10:00:00"), o(7, SELL, "Market", 4, 4130, "10:30:00")]
+                pv = self.preview(route, [ENTRY, *more])
+                ti.save(self.db, pv.candidates, backup=False, updates=[c.update for c in pv.candidates if c.update])
+                self.assertEqual(self.only().id, tid)
+                self.assertClosed(self.only(), 4112.5, 4.0, 4130.0, "10:30", 700.0)
+
+    def test_the_trade_before_it_is_not_taken_for_it(self):
+        """A short just before it, at the price it has now, isn't in the journal. The file has both."""
+        before = [o(1, SELL, "Market", 1, 4103, "09:22:00"), o(2, BUY, "Market", 1, 4100, "09:29:00")]
+        entries = [o(3, SELL, "Market", 3, 4101, "09:34:00"), o(4, SELL, "Market", 1, 4109, "09:40:00")]
+        stop = o(5, BUY, "Stop Loss", 4, 4116, "09:40:00", WORKING)
+        for route in (files.tradovate_performance, files.tradovate_positions, files.deepcharts, files.generic_trades):
+            with self.subTest(route.__name__):
+                Case.setUp(self)
+                self.bring([*before, *entries, stop], "09:42:00")
+                tid = self.only().id
+                pv = self.preview(route, [*before, *entries, o(6, BUY, "Limit", 1, 4109, "09:45:00")])
+                ti.save(self.db, pv.candidates, backup=False)
+                self.assertEqual([t.trade_time for t in self.db.trades(open_too=True) if t.id != tid], ["09:22"])
+
+    def test_never_when_a_sync_saw_it_open_after_the_files_last_exit(self):
+        self.opened()
+        more, stop = o(6, BUY, "Market", 1, 4104, "09:12:00"), o(3, SELL, "Stop Loss", 1, 4090, "09:30:00", WORKING)
+        self.bring([ENTRY, more, OUT_1, OUT_2, stop], "09:35:00", apply=False)   # (the review was closed without Apply)
+        (c,) = self.preview(files.tradovate_performance, [ENTRY, OUT_1, OUT_2]).candidates
+        self.assertIsNone(c.update.closes)
+        self.assertIn("still open when it was last seen", c.update.nothing)
+
+    def test_not_while_it_has_unsaved_changes(self):
+        t = self.opened()
+        (c,) = self.preview(files.tradovate_fills, CLOSED, busy_id=t.id).candidates
+        self.assertIsNone(c.update.closes)
+        self.assertIn("unsaved changes", c.update.nothing)
+
+    def test_one_closed_while_the_preview_was_open_is_left_alone(self):
+        self.opened()
+        (c,) = self.preview(files.tradovate_fills, CLOSED).candidates
+        self.bring(CLOSED)
+        before = self.only()
+        saved = ti.save(self.db, [c], backup=False, updates=[c.update])
+        self.assertEqual((saved.updated_ids, len(saved.update_skipped)), ([], 1))
+        self.assertEqual(self.only(), before)
+
+    def test_the_window_says_so_and_offers_no_second_trade(self):
+        self.opened()
+        table, _fmt, _how = self.file(files.tradovate_fills, CLOSED)
+        dlg = import_view.ImportDialog(self.db, table, "tradovate")
+        self.addCleanup(dlg.deleteLater)
+        self.assertEqual(dlg.fill_in.text(), "Close 1 trade still open in your journal")
+        ((tick, c),) = dlg._ticks
+        self.assertEqual((tick.isEnabled(), c.include, dlg.go.isEnabled()), (False, False, True))
+        self.assertIn("Closed in 2 exits at 4107.5", dlg._status_tip(c))
+        with mock.patch.object(import_view.QMessageBox, "information") as said, \
+                mock.patch.object(import_view.QMessageBox, "warning", said):
+            dlg._import()
+        self.assertIn("was still open in your journal. Closed in 2 exits", said.call_args[0][2])
+        self.assertClosed(self.only())
+
+
+class StartedByAFile(FileCase):
+    """A file that only lists closed pairs was imported while some of the trade was still open, before any sync had it.
+    The journal has it as a closed trade of 1 then. A later sync goes on with that trade: it never makes a second one."""
+    ROUTES = (files.tradovate_performance, files.tradovate_positions, files.deepcharts, files.generic_trades)
+    LEFT = [ENTRY, OUT_1, o(3, SELL, "Stop Loss", 1, 4090, "09:20:00", WORKING)]
+
+    def started(self, route=files.tradovate_performance) -> Trade:
+        """A new journal with what a file of `route` made of the first pair."""
+        self.setUp()
+        ti.save(self.db, self.preview(route, [ENTRY, OUT_1]).candidates, backup=False)
+        t = self.only()
+        self.assertEqual((t.is_open, t.contracts, t.pnl), (False, 1.0, 50.0))
+        return t
+
+    def held(self, trade_id: int) -> tuple:
+        rows = self.db.trade_fills(trade_id)
+        return tuple(sum(r["qty"] for r in rows if r["side"] == side) for side in (BUY, SELL))
+
+    def test_the_sync_goes_on_with_it_and_closes_it(self):
+        for route in self.ROUTES:
+            with self.subTest(route.__name__):
+                tid = self.started(route).id
+                (card,) = self.bring(self.LEFT, "09:25:00").cards
+                self.assertEqual((card.trade_id(), self.can_create(card)), (tid, True))
+                self.assertIn("still open in these fills", dialogs.BOXES[-1][-1])
+                t = self.only()
+                self.assertEqual((t.id, t.contracts, t.stop_price, t.pnl), (tid, 2.0, 4090.0, 50.0))
+                self.assertEqual(self.held(tid), (2, 1))
+                self.assertEqual(self.bring(self.LEFT, "09:26:00").cards, [])   # nothing new, nothing asked
+                self.bring(CLOSED)
+                self.assertEqual((self.only().id, self.held(tid)), (tid, (2, 2)))
+                self.assertClosed(self.only())
+                # neither the whole file nor another sync finds anything new
+                self.assertEqual([c.status for c in self.preview(route, CLOSED).candidates], [ti.DUPLICATE])
+                self.bring(CLOSED)
+                self.assertEqual((self.only().pnl, self.held(tid)), (150.0, (2, 2)))
+
+    def test_the_whole_of_it_in_a_later_file_is_said(self):
+        for route in self.ROUTES:
+            with self.subTest(route=route.__name__):
+                before = self.started(route)
+                (c,) = self.preview(route, CLOSED).candidates
+                self.assertEqual((c.status, c.include), (ti.DUPLICATE, False))
+                self.assertIn("imported before all of it had closed", c.update.nothing)
+                self.db.save_trade(replace(before, amount=150.0))      # corrected
+                self.assertIsNone(self.preview(route, CLOSED).candidates[0].update)
+
+    def test_added_to_and_partly_out_again_before_it_closes(self):
+        tid = self.started().id
+        self.bring(self.LEFT, "09:25:00")
+        more, out = o(6, BUY, "Market", 2, 4104, "09:30:00"), o(7, SELL, "Limit", 1, 4106, "09:35:00")
+        stop = o(3, SELL, "Stop Loss", 2, 4090, "09:35:00", WORKING)
+        (card,) = self.bring([ENTRY, OUT_1, more, out, stop], "09:36:00").cards
+        self.assertEqual((card.trade_id(), self.only().contracts), (tid, 3.0))
+        last = o(8, SELL, "Market", 2, 4110, "09:40:00")
+        self.bring([ENTRY, OUT_1, more, out, last, o(3, SELL, "Stop Loss", 2, 4090, "09:40:00", CANCELLED)])
+        # bought 2 @ 4100 and 2 @ 4104; sold at 4105, 4106, 4110, 4110: 23 points
+        self.assertClosed(self.only(), 4102.0, 3.0, 4107.75, "09:40", 230.0)
+
+    def test_closed_before_the_next_sync(self):
+        for route in self.ROUTES:
+            with self.subTest(route.__name__):
+                tid = self.started(route).id
+                self.bring(CLOSED)
+                self.assertEqual((self.only().id, self.held(tid)), (tid, (2, 2)))
+                self.assertClosed(self.only())
+
+    def test_its_entry_row_has_left_the_table_when_it_closes(self):
+        tid = self.started().id
+        self.bring(self.LEFT, "09:25:00")
+        self.bring([OUT_1, OUT_2, STOP_GONE])
+        self.assertEqual(self.only().id, tid)
+        self.assertClosed(self.only())
+
+    def test_another_one_is_made_only_when_you_choose_it(self):
+        first = self.started()
+        dialog = self.bring(self.LEFT, "09:25:00", apply=False)
+        (card,) = dialog.cards
+        card.combo.setCurrentIndex(card.combo.findData(NEW_TRADE))
+        dialog._apply()
+        self.assertEqual(self.db.trade(first.id), first)
+        self.assertEqual([t.is_open for t in self.db.trades(open_too=True) if t.id != first.id], [True])
+
+    def test_on_another_account_it_is_yours_to_say(self):
+        t = self.started()
+        t.account_id = next(a.id for a in self.db.accounts() if a.id != t.account_id)
+        self.db.save_trade(t)
+        (card,) = self.bring(self.LEFT, "09:25:00").cards
+        self.assertEqual((card.trade_id(), self.only()), (None, t))
+        self.assertGreaterEqual(card.combo.findData(t.id), 0)
+
+    def test_a_result_you_typed_stays(self):
+        t = self.started()
+        t.amount = 47.5    # after commissions
+        self.db.save_trade(t)
+        self.bring(self.LEFT, "09:25:00")
+        self.bring(CLOSED)
+        self.assertEqual((self.only().id, self.only().pnl), (t.id, 47.5))
+
+    def test_with_nothing_to_show_that_it_is_open_it_asks(self):
+        t = self.started()
+        dialog = self.bring([ENTRY, OUT_1], "09:25:00")
+        self.assertEqual((dialog.cards[0].trade_id(), self.only()), (None, t))
+        self.assertIn(fs.NOT_PROTECTED, self.texts(dialog))
+
+    def test_after_a_flip(self):
+        """Long 2, one order sold 4, and 1 was bought back when the file was made: the short of 2 goes on."""
+        flip, back = o(6, SELL, "Market", 4, 4108, "09:20:00"), o(7, BUY, "Limit", 1, 4100, "09:30:00")
+        self.setUp()
+        ti.save(self.db, self.preview(files.tradovate_performance, [ENTRY, flip, back]).candidates, backup=False)
+        long, short = sorted(self.db.trades(), key=lambda t: t.trade_time)
+        stop = o(8, BUY, "Stop Loss", 1, 4115, "09:30:00", WORKING)
+        cards = self.bring([ENTRY, flip, back, stop], "09:35:00").cards
+        self.assertIn(short.id, [card.trade_id() for card in cards])
+        last = o(9, BUY, "Market", 1, 4098, "09:50:00")
+        self.bring([ENTRY, flip, back, stop[:-2] + (last[5], CANCELLED), last])
+        self.assertEqual(len(self.db.trades(open_too=True)), 2)
+        self.assertClosed(self.db.trade(short.id), 4108.0, 2.0, 4099.0, "09:50", 180.0)
+        self.assertEqual(self.db.trade(long.id).pnl, 160.0)
+
+    def test_a_flip_the_file_had_all_of_is_not_still_open(self):
+        """Its first row has left the table: the order that turned a short of 2 into a long of 1 reads as a long of 3."""
+        short, flip = o(4, SELL, "Market", 2, 4127, "09:34:00"), o(5, BUY, "Market", 3, 4125, "09:38:00")
+        out = o(6, SELL, "Limit", 1, 4145, "09:43:00")
+        self.setUp()
+        ti.save(self.db, self.preview(files.tradovate_performance, [short, flip, out]).candidates, backup=False)
+        before = self.db.trades()
+        again = o(7, BUY, "Market", 2, 4152, "09:52:00")
+        self.bring([flip, out, again, o(8, SELL, "Stop Loss", 2, 4140, "09:52:00", WORKING)], "09:55:00")
+        self.assertEqual(self.db.trades(open_too=True), before)
+
+    def test_a_trade_with_another_exit_is_another_trade(self):
+        t = self.started()
+        other = o(4, SELL, "Limit", 1, 4106.5, "09:20:00")
+        (card,) = self.bring([ENTRY, other, self.LEFT[-1]], "09:25:00").cards
+        self.assertEqual((card.trade_id(), self.only()), (None, t))
 
 
 if __name__ == "__main__":

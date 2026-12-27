@@ -1,0 +1,3 @@
+Account,Transaction ID,Timestamp,Date,Delta,Amount,Cash Change Type,Currency,Contract
+DEMO-25K-01,9000001,11/30/2026 12:00:00,11/30/26,"25,000.00","25,000.00", Fund Transaction,USD,
+DEMO-25K-01,9000002,12/01/2026 01:35:10,12/1/26,-1.04,"24,998.96", Commission,USD,MNQZ6

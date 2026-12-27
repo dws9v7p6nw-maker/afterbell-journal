@@ -19,9 +19,11 @@ for _p in (str(TESTS), str(TESTS.parent)):
         sys.path.insert(0, _p)
 
 import test_open_trades as opened  # noqa: E402  (first: it sets the data folder and the one QApplication)
+import test_positions as files  # noqa: E402
 from test_tracking import BUY, CANCELLED, DAY, SELL, WORKING, o  # noqa: E402
 
 import journal_view  # noqa: E402
+import trade_import as ti  # noqa: E402
 from db import Trade, TradeExit  # noqa: E402
 
 setUpModule, tearDownModule = opened.setUpModule, opened.tearDownModule
@@ -77,6 +79,21 @@ class Screenshot(Case):
         self.bring([IN, o(4, SELL, "Limit", 2, 4105, "09:20:00")])
         t = self.only()
         self.assertEqual((t.exits, t.pnl, self.editor(t).exits.active()), ([], 100, False))
+
+
+class FromAFile(Case):
+    def test_its_exits_say_imported(self):
+        for read in (files.tradovate_fills, files.deepcharts, files.generic_trades):
+            with self.subTest(read.__name__):
+                (c,) = read([files.o(1, BUY, "Market", 2, 4100, "09:00:00"), files.o(2, SELL, "Market", 1, 4105, "09:20:00"),
+                             files.o(3, SELL, "Market", 1, 4110, "09:30:00")])
+                self.assertEqual(ti.save(self.db, [c], backup=False).failed, [])
+                t = self.only()
+                self.assertEqual(self.rows(t), [("partial", 4105, 1, 50), ("runner", 4110, 1, 100)])
+                said = self.said(self.editor(t))
+                self.assertEqual([source for _, source in said], ["Imported", "Imported"])
+                self.assertTrue(said[0][0].startswith("9:20 am"), said)
+                self.db.delete_trade(t.id)
 
 
 class WhileOpen(Case):

@@ -24,6 +24,7 @@ import test_tracking as orders  # noqa: E402
 from test_fill_review_dialog import NEW_TRADE  # noqa: E402
 from test_tracking import BUY, CANCELLED, DAY, SELL, WORKING, o  # noqa: E402
 
+import test_order_match as files  # noqa: E402
 import fill_review as fs  # noqa: E402
 import fill_review_view  # noqa: E402
 import config  # noqa: E402
@@ -85,6 +86,13 @@ class TargetsReplaced(orders.Case):
                                          o(5, SELL, "Limit", 1, 4110, "09:09:55", CANCELLED),
                                          o(6, SELL, "Market", 2, 4102, "09:10:00")])
         self.assertEqual(trade.target_price, 4110)
+
+    def test_nor_from_an_orders_file(self):
+        p = files.P()                                                      # long from 25600, 10:00:00 to 10:05:00
+        rows = [files.limit(25610, "10:01:00", "l1"), files.limit(25630, "10:04:52", "l2"),
+                files.limit(25640, "10:04:55", "l3")]
+        read = files.om.match([p], files.frame(p) + rows, files.src(files.T_LAST_CHANGE))[0]
+        self.assertEqual(read.targets, (25630, 25640))
 
     def test_a_further_target_beside_the_one_in_the_entry_rows_column(self):
         """With several take profits the furthest from the entry is the Take profit: the column's 4115 both times."""

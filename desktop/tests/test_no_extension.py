@@ -1,5 +1,5 @@
 """Recap Journal has no browser extension and never syncs from TradingView: trades come only from your own screenshots,
-or are typed in. Nothing in the app listens for anything.
+from CSV files, or are typed in. Nothing in the app listens for anything.
 
 Run:  python -I -B -X utf8 -m unittest discover -s tests -p "test_no_extension.py" -v
 """

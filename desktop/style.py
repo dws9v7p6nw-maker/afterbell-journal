@@ -2,7 +2,7 @@
 
 Two looks ship with the journal. View → Look switches between them; the change shows after a restart:
   classic  the usual one: TradingView's dark colours, raised panels, no blue (style_classic.py)
-  phone    matching the phone app's Current look: true black, Source Serif, hairline sections,
+  phone    true black, Source Serif, hairline sections,
            P/L as soft green / red tags, white for whatever is chosen (style_phone.py)
 
 Design previews: three candidate directions from the design lab, listed under the two in View → Look and
@@ -18,7 +18,7 @@ import json
 
 from config import DATA_DIR
 
-LOOKS = {"classic": "Classic look (TradingView dark)", "phone": "Serif look (like the phone app)"}
+LOOKS = {"classic": "Classic look (TradingView dark)", "phone": "Serif look"}
 LAB_LOOKS = {"lab_a": "A · Terminal", "lab_b": "B · Maison", "lab_c": "C · Ledger"}
 ALL_LOOKS = {**LOOKS, **LAB_LOOKS}   # what View → Look offers
 DEFAULT_LOOK = "classic"

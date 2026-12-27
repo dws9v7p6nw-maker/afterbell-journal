@@ -1,8 +1,8 @@
-"""Order tracking: which stops and targets a position had, from the orders that protected it. The fill review asks
-here.
+"""Order tracking: which stops and targets a position had, from the orders that protected it. The fill review and the CSV
+imports both ask here, so the same orders give the same stop loss whichever way they came in.
 
-Pure: no Qt, no database, no file. Which orders belong to a position is decided by the fill review, and so is the
-wording. What the orders then prove is decided here, once:
+Pure: no Qt, no database, no file. Which orders belong to a position is decided by each source (a picture of a table and a
+file show different things), and so is the wording. What the orders then prove is decided here, once:
 - the initial stop is the one in place when the position opened. Something has to say so: the order came with the entry,
   its number follows the entry's, or the first screenshot of the open position saw it. One known to have come later never is.
 - a table shows each order's LAST price, so a price nobody saw earlier is only "the last price".

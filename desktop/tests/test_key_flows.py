@@ -3,9 +3,10 @@ code and its real entry points. The other test files go into every corner; these
 
   1. An Orders screenshot: TradingView's Orders table as read from a picture goes to the review window, which saves
      the trade (two partial exits, a stop and a take profit per contract), and the journal shows it.
-  2. View on chart: the TradingView link the journal opens, with the trade's contract and timeframe.
-  3. Backup, then restore on a clean install: the first-run window's Restore, the restart, every trade is back.
-  4. Updating: a newer version is found, installed, started by the launcher, and opens the same journal.
+  2. CSV import with an Orders file: the Import window reads both files, saves the trades, the journal shows them.
+  3. View on chart: the TradingView link the journal opens, with the trade's contract and timeframe.
+  4. Backup, then restore on a clean install: the first-run window's Restore, the restart, every trade is back.
+  5. Updating: a newer version is found, installed, started by the launcher, and opens the same journal.
 
 Nothing here touches the live journal or the internet: the data folder is a fresh temp folder, emptied before each
 test, and everything that would go online is answered by a small server on this PC.
@@ -15,6 +16,7 @@ Run:  python -I -B -X utf8 -m unittest discover -s tests -p "test_key_flows.py" 
 from __future__ import annotations
 
 import atexit
+import json
 import threading
 import os
 import shutil
@@ -61,11 +63,14 @@ import main  # noqa: E402
 import orders_shot as osh  # noqa: E402
 import setup_view  # noqa: E402
 import test_update as signing  # a key made up for the tests, and files signed with it  # noqa: E402
+import update  # noqa: E402
 import update_launcher as installed  # noqa: E402
 from db import Database, Trade, TradeExit, TradeImage  # noqa: E402
 from fill_review_view import FillReviewDialog  # noqa: E402
+from import_view import ImportDialog  # noqa: E402
 from widgets import FormScroll  # noqa: E402
 
+SAMPLES_SLTP = CODE / "tests" / "samples_sltp"
 GOLD = "Micro Gold (COMEX)"
 HEADERS = ["Symbol", "Side", "Type", "Qty", "Limit Price", "Stop Price", "Avg Fill Price", "Status", "Update Time",
            "Order ID"]
@@ -172,7 +177,29 @@ class KeyFlows(Flow):
         self.assertEqual((ed.trade.id, ed.entry.text(), ed.stop.text(), ed.target.text(), ed.contracts.text(),
                           ed.amount.text()), (t.id, "4100", "4095", "4120", "2", "300.00"))
 
-    def test_2_view_on_chart(self):
+    def test_2_csv_import_with_an_orders_file(self):
+        win = self.window()
+        files = [str(SAMPLES_SLTP / "tradovate_fills_brackets.csv"), str(SAMPLES_SLTP / "tradovate_orders_brackets.csv")]
+        self.patch(QFileDialog, "getOpenFileNames", return_value=(files, ""))   # both picked together
+        self.patch(ImportDialog, "exec", lambda dialog: dialog.go.click())       # Import, at once
+        win.import_csv("tradovate")                       # Import > Tradovate…
+        events()
+
+        self.assertEqual(self.told.call_args.args[2],
+                         "Imported 28 trades, tagged “Imported”.\nStop loss and risk were filled in on 16; 12 still need "
+                         "them: tick “Imported, missing stop or risk” above the Journal list. Strategy and notes are "
+                         "blank for you to add.")
+        self.assertEqual(len(win.db.trades()), 28)
+        # The first: long 2 MNQ at 25,600 with its stop at 25,580 and target at 25,640 in the Orders file; out at
+        # the target: +40 points × $2 × 2 = $160, risk 20 points × $2 × 2 = $80.
+        (t,) = [t for t in win.db.trades() if (t.trade_date, t.trade_time) == ("2026-12-08", "00:00")]
+        self.assertEqual((t.symbol, t.contracts, t.entry_price, t.stop_price, t.target_price, t.take_profits,
+                          t.risk_amount, t.amount),
+                         ("Micro E-mini NASDAQ (MNQ)", 2.0, 25600.0, 25580.0, 25640.0, [25640.0], 80.0, 160.0))
+        self.assertIn("Tue 8 · 12:00 am · MNQ 25K   Imported +$160.00", self.listed(win))
+        self.assertEqual(win.statusBar().currentMessage(), "Imported 28 trades")
+
+    def test_3_view_on_chart(self):
         db = Database()
         tid = db.save_trade(Trade(trade_date="2026-12-03", trade_time="10:00", symbol=GOLD, contract="MGCZ2026",
                                   entry_price=4100.0, stop_price=4095.0, target_price=4120.0, contracts=2.0,
@@ -187,7 +214,7 @@ class KeyFlows(Flow):
         self.assertEqual(url.toString(QUrl.FullyEncoded),
                          "https://www.tradingview.com/chart/?symbol=COMEX_MINI%3AMGCZ2026&interval=15")
 
-    def test_3_backup_then_restore_on_a_clean_install(self):
+    def test_4_backup_then_restore_on_a_clean_install(self):
         db = Database()
         picture = db.new_screenshot_name()
         (config.SHOTS_DIR / picture).write_bytes(b"a chart picture")
@@ -221,7 +248,7 @@ class KeyFlows(Flow):
         self.assertEqual([t.notes for t in win.db.trades()], ["Waited for the retest"] * 2)
         self.assertEqual((config.SHOTS_DIR / picture).read_bytes(), b"a chart picture")
 
-    def test_4_updating_to_a_newer_version_keeps_the_journal(self):
+    def test_5_updating_to_a_newer_version_keeps_the_journal(self):
         db = Database()
         db.save_trade(Trade(trade_date="2026-11-02", trade_time="09:30", symbol=GOLD, outcome="win", amount=150.0))
         db.close()

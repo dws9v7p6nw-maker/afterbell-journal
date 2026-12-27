@@ -9,11 +9,11 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QDate, QSignalBlocker, Qt, QTimer, Signal
-from PySide6.QtGui import QImage, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QIcon, QImage, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QDateEdit, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
     QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton, QSplitter,
+    QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QSplitter,
     QTabBar, QVBoxLayout, QWidget,
 )
 
@@ -33,6 +33,7 @@ import time_reader
 import tracking
 import sources
 import trade_exits
+import trade_import
 from checklist_window import ChecklistWindow, ChoiceButtons, question_buttons
 from db import DELETED_MEANWHILE, Account, Database, Trade, TradeImage
 from orders_panel import ENTER_IT, OrdersPanel, flag_text, order_rows
@@ -54,6 +55,7 @@ MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "
                "October", "November", "December"]
 
 
+ORDERS_SHOT = "orders-screenshot"   # the Import menu's "Orders screenshot…" (orders_shot_view)
 
 class TradeEditor(QWidget):
     saved = Signal(int)
@@ -70,7 +72,7 @@ class TradeEditor(QWidget):
         self._track: tracking.Track | None = None  # what the fill review or an import kept of its stops, targets and exits
         self._exits_track: tracking.Track | None = None   # see _show_how_it_went
         self._last_seen: datetime | None = None    # see _show_fills
-        self._imported = False                     # whether its fills came from a CSV file (an earlier version read them)
+        self._imported = False                     # whether its fills came from a CSV import, not a screenshot
         self._readings: list[recovery.Suggestion] = []   # what was read from its screenshots, answered or not
         self._chosen: dict[str, float] = {}        # the readings you took over since it was loaded: field -> price
         self._risk_worked_out: str | None = None   # the risk put in with one of those; None: the risk is yours
@@ -346,7 +348,7 @@ class TradeEditor(QWidget):
         self.risk_pct = QLineEdit(readOnly=True, placeholderText="Worked out from the risk")
         self.risk_pct.setFocusPolicy(Qt.NoFocus)
         self.risk_pct.setToolTip("Risk as a percentage of this trade's account size — calculated automatically")
-        # Position size. The screenshot review fills it in.
+        # Position size. The screenshot review and the CSV import fill it in.
         # The exact futures contract "View on chart" opens (e.g. MGCZ2026): filled in from the fills, else the date.
         # Type over it to change it; clear it to have it worked out again.
         self.contract = QLineEdit(placeholderText="e.g. MGCZ2026")
@@ -733,7 +735,7 @@ class TradeEditor(QWidget):
         return self.symbol.value()[0]
 
     def _set_symbol(self, symbol: str):
-        """Picks this trade's symbol. One that isn't on your list (from an import or Screenshot, or one you archived) gets a
+        """Picks this trade's symbol. One that isn't on your list (from an import or a screenshot, or one you archived) gets a
         button of its own while this trade is open, so saving keeps it as it is; "+" adds it to your list."""
         self.symbol.offer_and_pick(self.db.symbols(), symbol)
 
@@ -1070,7 +1072,7 @@ class TradeEditor(QWidget):
             h, m, s = map(int, filled_at[11:19].split(":"))
             return f"{h % 12 or 12}:{m:02d}:{s:02d} {'am' if h < 12 else 'pm'}"
 
-        imported = self._imported  # from a CSV file, not a screenshot
+        imported = self._imported  # from a CSV import, not the fill review
         untimed = self._untimed_import(rows)
         parts = [f"{r['side'].title()} {fmt_num(r['qty'])} @ {fmt_num(r['price'])}"
                  + ("" if untimed else f" at {clock(r['filled_at'])}") for r in rows]
@@ -1986,10 +1988,11 @@ class TradeEditor(QWidget):
         ImageViewer(im["pixmap"], title, path, self).exec()
 
 
+TODO_SHOWN = 100  # the "imported, to finish" list shows this many at a time (a row is a widget: hundreds are slow)
 
 
 class EntryRow(QWidget):
-    def __init__(self, t: Trade, tags: dict, parent=None):
+    def __init__(self, t: Trade, tags: dict, parent=None, with_month: bool = False):
         super().__init__(parent)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(M, 10, M, 10)
@@ -1997,7 +2000,8 @@ class EntryRow(QWidget):
         col = QVBoxLayout()
         col.setSpacing(3)
         d = QDate.fromString(t.trade_date, "yyyy-MM-dd")
-        title = [d.toString("ddd d"), fmt_time(t.trade_time), t.symbol or "—"]
+        # with_month: a list that runs across months (imported trades still to finish) shows the whole date
+        title = [d.toString("d MMM yyyy" if with_month else "ddd d"), fmt_time(t.trade_time), t.symbol or "—"]
         title_row = QHBoxLayout()
         title_row.setSpacing(6)
         if t.needs_review:
@@ -2008,7 +2012,7 @@ class EntryRow(QWidget):
         # if the full name won't fit: the ticker, with tighter spacing; and if that is still too long, without the weekday
         short = short_symbol(t.symbol) or "—"
         compact = [" · ".join(b for b in (title[0], title[1], short) if b),
-                   " · ".join(b for b in (d.toString("d"), title[1], short) if b)]
+                   " · ".join(b for b in (d.toString("d MMM" if with_month else "d"), title[1], short) if b)]
         title_row.addWidget(ElidedLabel("  ·  ".join(b for b in title if b), compact=compact, objectName="rowTitle"), 1)
         col.addLayout(title_row)
         names = [tag.name for tid, tag in tags.items() if tid in t.tag_ids]
@@ -2027,7 +2031,7 @@ class EntryRow(QWidget):
 
 class JournalView(QWidget):
     tradesChanged = Signal()
-    importRequested = Signal()  # the main window opens the Orders screenshot window
+    importRequested = Signal(str)  # "tradovate" / "deepcharts" / "generic" / ORDERS_SHOT: the main window runs it
     backRequested = Signal()       # "Back to …": the main window goes back to the tab the trade was opened from
 
     def __init__(self, db: Database, parent=None):
@@ -2047,12 +2051,21 @@ class JournalView(QWidget):
         year_row.addWidget(self.back_btn)
         self.year_bar = QTabBar(objectName="years", expanding=False, drawBase=False)
         self.year_bar.currentChanged.connect(self._on_year)
+        self.year_bar.tabBarClicked.connect(self._tab_clicked)
         year_row.addWidget(self.year_bar)
         year_row.addStretch()
         # Import: the plain (secondary) button, so "+ New trade" stays the main action.
         self.import_btn = QPushButton("Import")
-        self.import_btn.setToolTip("Import trades from an Orders screenshot (Ctrl+I)")
-        self.import_btn.clicked.connect(lambda: self.importRequested.emit())
+        self.import_btn.setIcon(QIcon(_style.asset("chevron")))
+        self.import_btn.setLayoutDirection(Qt.RightToLeft)  # the little arrow sits after the word
+        self.import_menu = QMenu(self.import_btn)
+        self.import_menu.setLayoutDirection(Qt.LeftToRight)
+        for key, label in trade_import.SOURCES.items():
+            self.import_menu.addAction(label, lambda key=key: self.importRequested.emit(key))
+        self.import_menu.addSeparator()
+        self.import_menu.addAction("Orders screenshot…", lambda: self.importRequested.emit(ORDERS_SHOT))
+        self.import_btn.setToolTip("Import trades from a CSV file or an Orders screenshot (Ctrl+I)")
+        self.import_btn.clicked.connect(self.show_import_menu)
         year_row.addWidget(self.import_btn)
         new_btn = QPushButton("+  New trade", objectName="primary")
         new_btn.setToolTip("Ctrl+N")
@@ -2064,6 +2077,7 @@ class JournalView(QWidget):
         for m in MONTHS:
             self.month_bar.addTab(m)
         self.month_bar.currentChanged.connect(self._on_month)
+        self.month_bar.tabBarClicked.connect(self._tab_clicked)
         root.addWidget(self.month_bar)
         root.addSpacing(L)
 
@@ -2079,6 +2093,13 @@ class JournalView(QWidget):
         self.month_summary = QLabel(objectName="muted")
         heading.addWidget(self.month_title)
         heading.addWidget(self.month_summary)
+        # Only there once something has been imported and still lacks a stop loss or risk; ticking it lists those
+        # trades from every month, so they can be finished one after another.
+        self.todo = QCheckBox(objectName="inline")
+        self.todo.setToolTip("Show only imported trades that still have no stop loss or no risk, from every month")
+        self.todo.hide()
+        self.todo.toggled.connect(lambda _on: self._load_list())
+        heading.addWidget(self.todo)
         ll.addLayout(heading)
         list_card = Card(padding=6)
         list_lay = QVBoxLayout(list_card)
@@ -2108,7 +2129,7 @@ class JournalView(QWidget):
         root.addWidget(splitter, 1)
 
         for keys, fn in ((QKeySequence.Save, self.editor.save), (QKeySequence.Paste, self.editor.paste_screenshot),
-                         (QKeySequence.New, self.new_trade), ("Ctrl+I", self.importRequested.emit)):
+                         (QKeySequence.New, self.new_trade), ("Ctrl+I", self.show_import_menu)):
             sc = QShortcut(QKeySequence(keys), self)
             sc.setContext(Qt.WidgetWithChildrenShortcut)
             sc.activated.connect(fn)
@@ -2144,12 +2165,36 @@ class JournalView(QWidget):
 
     def _on_year(self, _i):
         if not self._updating:
+            self._leave_todo()
             self._refresh_months()
             self._load_list()
 
     def _on_month(self, _i):
         if not self._updating:
+            self._leave_todo()
             self._load_list()
+
+    def _leave_todo(self) -> bool:
+        """Clicking a year or month goes back to that month's list. True if the "to finish" list was showing."""
+        if not self.todo.isChecked():
+            return False
+        self.todo.blockSignals(True)
+        self.todo.setChecked(False)
+        self.todo.blockSignals(False)
+        return True
+
+    def _tab_clicked(self, _index):
+        """A click on the year or month that is already selected (no "changed" signal comes for that one)."""
+        if not self._updating and self._leave_todo():
+            self._load_list()
+
+    def _todo_fits(self, trade) -> bool:
+        """Whether this trade belongs on the "to finish" list (an imported one, finished or not)."""
+        tag_id = trade_import.import_tag_id(self.db)
+        return tag_id is not None and tag_id in trade.tag_ids
+
+    def show_import_menu(self):
+        self.import_menu.exec(self.import_btn.mapToGlobal(self.import_btn.rect().bottomLeft()))
 
     def _refresh_months(self):
         counts = self.db.month_counts(self.current_year())
@@ -2160,14 +2205,22 @@ class JournalView(QWidget):
     def _load_list(self, select_id: int | None = None):
         select_id = select_id if select_id is not None else self.editor.trade.id
         y, m = self.current_year(), self.current_month()
-        trades = self.db.trades_in_month(y, m)
+        unfinished = trade_import.unfinished_count(self.db)
+        if not unfinished and self.todo.isChecked():  # the last one was finished: back to the month
+            self.todo.blockSignals(True)
+            self.todo.setChecked(False)
+            self.todo.blockSignals(False)
+        self.todo.setText(f"{trade_import.TODO_LABEL}  ({unfinished})")
+        self.todo.setVisible(bool(unfinished))
+        todo = self.todo.isChecked()
+        trades = trade_import.unfinished(self.db)[:TODO_SHOWN] if todo else self.db.trades_in_month(y, m)
         tags = self.db.tags_by_id()
         self.list.blockSignals(True)
         self.list.clear()
         for t in trades:
             item = QListWidgetItem()
             item.setData(Qt.UserRole, t.id)
-            row = EntryRow(t, tags)
+            row = EntryRow(t, tags, with_month=todo)
             item.setSizeHint(row.sizeHint())
             self.list.addItem(item)
             self.list.setItemWidget(item, row)
@@ -2179,11 +2232,15 @@ class JournalView(QWidget):
         self.list_empty.setText(
             "No trades this month.\nPress “+ New trade” to log one." if self.db.years(open_too=True) else
             "Your journal is empty.\n\nFill in the form beside this and press Save trade, or press Import to bring in "
-            "trades from a screenshot of TradingView’s Orders.\n\nYour trades are kept on this PC. Stats, Calendar and Gallery fill up as you log "
+            "trades from your broker.\n\nYour trades are kept on this PC. Stats, Calendar and Gallery fill up as you log "
             "them.")
 
-        self.month_title.setText(f"{MONTH_NAMES[m - 1]} {y}")
-        if trades:
+        self.month_title.setText("Imported trades to finish" if todo else f"{MONTH_NAMES[m - 1]} {y}")
+        if todo:
+            self.month_summary.setText(f"{len(trades)} trade{'s' * (len(trades) != 1)}  ·  every month"
+                                       if unfinished <= TODO_SHOWN else
+                                       f"the newest {TODO_SHOWN} of {unfinished}  ·  every month")
+        elif trades:
             still_open = sum(t.is_open for t in trades)  # listed, but no part of the month's results
             trades = [t for t in trades if not t.is_open]
             wins = sum(t.is_win for t in trades)
@@ -2214,6 +2271,8 @@ class JournalView(QWidget):
     def _sync_to_editor(self):
         """After a save/delete: jump to the editor's trade (or just refresh)."""
         t = self.editor.trade
+        if not self._todo_fits(t):
+            self._leave_todo()  # a trade typed by hand was saved: show it in its month
         if t.id is not None:
             self.show_month(t.year, t.month, t.id)
         else:
@@ -2240,6 +2299,8 @@ class JournalView(QWidget):
             return
         trade = self.db.trade(trade_id)
         if trade:
+            if not self._todo_fits(trade):
+                self._leave_todo()  # opened from Review, the calendar or the fill review: show it in its month
             self.editor.load(trade)
             self.show_month(trade.year, trade.month, trade.id)
 

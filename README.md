@@ -1,6 +1,6 @@
 # Recap Journal
 
-A free trading journal. Everything you write stays on your own device: there is no account, no tracking, no AI and no
+A free trading journal for Windows. Everything you write stays on your own PC: there is no account, no tracking, no AI and no
 connection to a broker.
 
 **Recap Journal is in beta.** Expect rough edges, check each trade before you save it, and make backups.
@@ -18,7 +18,7 @@ connection to a broker.
 3. [Log a trade from a screenshot, step by step](#log-a-trade-from-a-screenshot-step-by-step)
 4. [Other ways to add trades](#other-ways-to-add-trades)
 5. [Every part of the PC app](#every-part-of-the-pc-app)
-6. [The browser app](#the-browser-app)
+6. [See a trade on your TradingView chart](#see-a-trade-on-your-tradingview-chart)
 7. [The website](#the-website)
 8. [Your data and what goes online](#your-data-and-what-goes-online)
 9. [Run it from source](#run-it-from-source)
@@ -31,7 +31,7 @@ connection to a broker.
 | Folder | What is in it |
 |---|---|
 | `desktop/` | **The PC app**: the full journal for Windows, in Python with PySide6 (Qt) and SQLite |
-| `phone/` | **The browser app**: a journal for a phone or a computer, in TypeScript with React. It keeps its own, separate journal |
+| `tradingview/` | **The Pine Script** that draws a trade on a TradingView chart |
 | `tools/` | Runs the PC tests, builds the Windows packages ([desktop/PACKAGING.md](desktop/PACKAGING.md)), and the licences of the parts they contain |
 | `docs/` | The pictures on this page |
 
@@ -48,8 +48,8 @@ If Windows says **Windows protected your PC**: the app isn't signed with a paid 
 publisher. Click **More info**, then **Run anyway**. On a PC with **Smart App Control** on, Windows may block it with no
 way around it. Don't switch Smart App Control off for it.
 
-**The download is version 1.0.11, which is older than the code here and has parts this code doesn't:** see
-[The website](#the-website). For exactly this code, [run it from source](#run-it-from-source).
+The download is this code, version 1.1.0, with one setting changed: it looks for newer versions on the website. To run the code
+as it is here, [run it from source](#run-it-from-source).
 
 ## Log a trade from a screenshot, step by step
 
@@ -70,7 +70,7 @@ Reading pictures needs the free [Tesseract](https://github.com/tesseract-ocr/tes
 3. Click **Yes** when Windows asks. This step usually needs an administrator.
 4. Close Recap Journal and open it again.
 
-Without Tesseract you can still type trades in. A pasted picture is then just kept with the trade.
+Without Tesseract you can still type trades in and import CSV files. A pasted picture is then just kept with the trade.
 
 ### 2. Open the right tab in TradingView
 
@@ -128,12 +128,15 @@ worked out from the fills, before commissions.
 | The trade shows as still open | The picture was taken before it closed. Take a new one and paste it into the same trade |
 | None of the orders filled | Press **Fill in the trade** to log the trade you had planned |
 
-For several pictures at once, press **Import** on the Journal tab (or **File → Import from Orders screenshot…**). An order that is in two pictures is counted once.
+For several pictures at once, press **Import → Orders screenshot…** on the Journal tab (or **File → Import from Orders screenshot…**). An order that is in two pictures is counted once.
 
 ## Other ways to add trades
 
 - **Type it in.** With an entry, stop loss, take profit and risk, the app works out the risk to reward, the result in dollars
   and the R (how many times your risk you made or lost).
+- **Import a CSV file** (**Import** on the Journal tab): Tradovate's reports, DeepCharts, or any other file where you say which
+  column is which. You see every trade first and tick the ones to save. Fills are grouped into whole trades, and importing
+  the same file twice adds nothing.
 - **Read a chart screenshot.** Paste a TradingView chart into a trade and the app suggests the entry, stop loss and take profit
   from the coloured price labels. Nothing is filled in until you accept it.
 
@@ -152,7 +155,8 @@ The trades of each month on the left, and the chosen trade on the right. For eve
 - notes, and as many screenshots as you like
 - a **Needs review** flag, to come back to it later
 
-**View on chart** opens the trade's symbol and timeframe on TradingView in your browser.
+**View on chart** opens the trade's symbol and timeframe on TradingView in your browser. A Pine Script can
+[draw the trade there](#see-a-trade-on-your-tradingview-chart).
 
 ### Review
 
@@ -174,23 +178,35 @@ The trades of each month on the left, and the chosen trade on the right. For eve
 
 ### Menus
 
-- **File**: import an Orders screenshot, export the trades to CSV, save and restore a backup, and open the folder with your data.
+- **File**: import an Orders screenshot or a CSV file, export the trades to CSV, save and restore a backup, and open the folder with your data.
 - **Accounts** and **Tags**: change your accounts, tags, strategies, checklists, questions, symbols and timeframes.
 - **View**: switch between the tabs, set the time zone while the journal is still empty, and choose one of five looks.
 - **Help**: the version, the privacy notice, and a short report for the developer that holds no trades, notes or prices.
 
 [desktop/README.md](desktop/README.md) explains every field and rule in detail.
 
-## The browser app
+## See a trade on your TradingView chart
 
-`phone/` is a smaller journal that runs in a browser. On a phone it can be added to the home screen, and it opens without a
-connection. On a wide screen it has the PC layout, with stats.
+[`tradingview/Journal-Trade-Overlay.pine`](tradingview/Journal-Trade-Overlay.pine) is a Pine Script indicator that draws one trade
+on your chart: entry, stop loss, take profit and an optional partial, each with its price and R. You type the numbers in. It reads
+nothing from your account and never touches an order.
 
-It has the trades, calendar, gallery, missed reads, backups, looks, checklists and questions. Trades are typed in: it doesn't
-read prices or orders from screenshots. **Look around with made-up trades** fills it with examples, which go when you add your own.
+**Add it, once**
 
-The website above doesn't host this app. To use it, run it yourself or put it on your own hosting:
-see [phone/README.md](phone/README.md).
+1. Open [the script](tradingview/Journal-Trade-Overlay.pine) and copy everything in it.
+2. In TradingView, open a chart and then the **Pine Editor**.
+3. Start a new indicator, delete what is in it, and paste.
+4. Save it as **Journal Trade Overlay**, then press **Add to chart**.
+
+**Draw a trade**
+
+1. In Recap Journal, open the trade and press **View on chart**.
+2. On the chart, open the settings of **Journal Trade Overlay** and go to **Inputs**.
+3. Type in the entry time (like `2026-03-10 08:00`), your journal's time zone (like `America/New_York`), the entry price, stop
+   loss, take profit and direction.
+4. Press **Ok**. If the trade is further back than the chart has loaded, use TradingView's **Go to** to jump to its date.
+
+The stop loss and take profit must be on opposite sides of the entry. **Clear trade** in the same settings takes the drawing away.
 
 ## The website
 
@@ -202,22 +218,21 @@ https://recap-journal.vercel.app is the home of the Windows download. On it:
 | **If Windows shows a warning** | What the warning means, and how to scan the download first |
 | **What you get** | A short list of what the app does |
 | [**Log a trade from a screenshot**](https://recap-journal.vercel.app/screenshot-guide.html) | The guide above in more detail, with every case |
-| **View on chart in Chrome** | An optional Chrome extension and TradingView indicator that move the chart to the trade and draw it |
+| **See the trade on your chart** | The Pine Script above, and how to add it |
 | [**Terms of use**](https://recap-journal.vercel.app/terms.html) | The terms for the download and the website |
 
-**How the download differs from this code.** Version 1.0.11 on the website also has an economic news calendar from Forex Factory,
-works with the Chrome extension, imports CSV files, updates itself, and reads a file from its maker that can switch features
-off. None of these are in this code.
+**How the download differs from this code.** The download looks for newer versions on the website and installs them. In this code
+that is switched off (`UPDATE_URL` in `desktop/config.py` is empty). Nothing else is different.
 
 ## Your data and what goes online
 
-| | PC app | Browser app |
-|---|---|---|
-| **Your journal is kept in** | `%APPDATA%\RecapJournal`: a SQLite database and a folder of screenshots | that browser's own storage, on that device |
-| **Backups** | **File → Save a backup…** makes one file with everything. A dated copy is also kept each day you use it | **Settings** makes one file with everything |
-| **It goes online for** | nothing | its own files, from the website it is on |
+| | |
+|---|---|
+| **Your journal is kept in** | `%APPDATA%\RecapJournal`: a SQLite database and a folder of screenshots |
+| **Backups** | **File → Save a backup…** makes one file with everything. A dated copy is also kept each day you use it |
+| **It goes online for** | nothing (the download from the website: its own updates) |
 
-Clearing the browser's data deletes the browser app's journal, so save backups. TradingView opens only when you press **View on
+TradingView opens only when you press **View on
 chart**, and the link holds only the symbol and timeframe.
 
 Your trades, notes and screenshots are never sent anywhere.
@@ -227,29 +242,17 @@ This code doesn't update itself. To get a newer version, download the code again
 
 ## Run it from source
 
-**PC app** (Windows, Python 3.10 or newer): double-click `desktop\Recap Journal.bat`. The first start sets up a private
+You need Windows and Python 3.10 or newer. Double-click `desktop\Recap Journal.bat`. The first start sets up a private
 Python environment in `desktop\.venv`.
-
-**Browser app** (Node.js 20.19 or newer):
-
-```
-cd phone
-npm install
-npm run dev
-```
-
-Then open http://localhost:3220.
 
 ## Run the tests
 
-- PC app, from this folder: `desktop\.venv\Scripts\python.exe -I -B -X utf8 tools/run_tests.py desktop`
-- Browser app: `cd phone`, then `npm test`
+From this folder: `desktop\.venv\Scripts\python.exe -I -B -X utf8 tools/run_tests.py desktop`
 
 The tests use temporary folders and never touch your own journal. Those that read pictures are skipped when Tesseract isn't
 installed. All trades, orders and pictures in the tests are made up.
 
-The main flows, from where you start to what the journal shows afterwards, are in `desktop/tests/test_key_flows.py` and
-`phone/tests/flows.test.ts`.
+The main flows, from where you start to what the journal shows afterwards, are in `desktop/tests/test_key_flows.py`.
 
 ## Good to know
 

@@ -34,9 +34,10 @@ from fill_review_view import TITLE as REVIEW_TITLE, FillReviewDialog, bring_to_f
 from feedback import open_feedback
 from help_view import AboutDialog, ReportDialog
 import home_zone
+from import_view import run_import
 import orders_shot as osh
 from orders_shot_view import OrdersShotDialog, zones as shot_zones
-from journal_view import JournalView
+from journal_view import ORDERS_SHOT, JournalView
 from review_view import ReviewView
 from setup_view import TimeZoneDialog, WelcomeDialog
 from stats_view import StatsView
@@ -44,6 +45,7 @@ from strategies_view import QuestionManager, StrategyManager
 import style
 from style import apply_theme, make_icon
 import sources
+import trade_import
 from tag_manager import AccountManager, SymbolManager, TagManager, TimeframeManager
 from update import restart_command
 from update_view import add_updates
@@ -72,7 +74,8 @@ class MainWindow(QMainWindow):
         self.tabs.currentChanged.connect(self._on_tab)
         self.review.openTrade.connect(self.open_trade)
         self.journal.backRequested.connect(self.go_back)
-        self.journal.importRequested.connect(self.import_orders_shot)
+        self.journal.importRequested.connect(
+            lambda key: self.import_orders_shot() if key == ORDERS_SHOT else self.import_csv(key))
         self.gallery.reviewChanged.connect(self.journal.review_flag_cleared)
         content_max = getattr(style, "CONTENT_MAX", 0)  # design-lab looks: the work area stops growing on wide screens
         if content_max:
@@ -102,7 +105,7 @@ class MainWindow(QMainWindow):
 
         # Fills read from Orders screenshots are reviewed here (see fill_review_view.py).
         self._fill_dialog: FillReviewDialog | None = None
-        self._importing = False  # an Orders screenshot window is open
+        self._importing = False  # a CSV Import window is open
         self._restoring = False  # a backup is being restored: the journal is about to be replaced
         self._fills_open = False  # fills are being dealt with: until the end of their review
 
@@ -162,7 +165,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Still getting the last fills ready — one moment.", 5000)
             return
         if self._importing:  # an Import window is open: both would decide about the same trades
-            self.statusBar().showMessage("Finish or cancel the Orders screenshot window first, then try again.", 8000)
+            self.statusBar().showMessage("Finish or cancel the Import window first, then try again.", 8000)
             return
         if self._restoring:
             return
@@ -177,7 +180,7 @@ class MainWindow(QMainWindow):
             self._fills_open = False
 
     def _new_trade_settled(self, title: str, what: str) -> bool:
-        """A new trade typed in the editor and not saved yet is in no list the review compares with, so
+        """A new trade typed in the editor and not saved yet is in no list the review or an import compares with, so
         the same trade would be made a second time (and then saved twice once the editor's copy is saved too). Asks to
         save it first. False = cancelled (or it couldn't be saved): `what` is not to go ahead, and the typing stays."""
         editor = self.journal.editor
@@ -222,6 +225,9 @@ class MainWindow(QMainWindow):
     def _build_menu(self):
         file_menu = self.menuBar().addMenu("&File")
         self._action(file_menu, "Import from Orders screenshot…", self.import_orders_shot)
+        import_menu = file_menu.addMenu("Import trades from CSV")
+        for key, label in trade_import.SOURCES.items():
+            self._action(import_menu, f"{label}…", lambda _=False, key=key: self.import_csv(key))
         self._action(file_menu, "Export trades to CSV…", self.export_csv)
         self._action(file_menu, "Save a backup…", self.save_backup)
         self._action(file_menu, "Restore a backup…", self.restore_backup)
@@ -400,7 +406,7 @@ class MainWindow(QMainWindow):
 
     def import_orders_shot(self):
         """Import from pictures of TradingView's trading panel (File > Import from Orders screenshot, or the Import
-        button, or Ctrl+I): read on this PC, then the trade review."""
+        menu): read on this PC, then the trade review."""
         if self._fill_dialog is not None:  # a review is open already: finish that first
             bring_to_front(self._fill_dialog)
             return
@@ -415,6 +421,43 @@ class MainWindow(QMainWindow):
         if dialog.payload is not None:
             log(f"orders screenshot: {fs_describe(dialog.payload)}")
             self.review_fills(dialog.payload)   # what the orders show is remembered first
+
+    def import_csv(self, source: str):
+        """Import trades from a broker's CSV (the Import button on the Journal tab, or File > Import). The preview
+        window shows what would be created; nothing is saved unless "Import" is pressed there."""
+        if self._fill_dialog is not None:  # a trade review is open: finish that first
+            bring_to_front(self._fill_dialog)
+            return
+        if self._importing:  # one import window at a time
+            return
+        self._importing = True
+        editor = self.journal.editor
+        try:
+            if not self._new_trade_settled("Import", "the import"):
+                return
+            busy = editor.trade.id if editor.dirty else None
+            saved = run_import(self, self.db, source, busy_id=busy)
+        except Exception as e:  # a strange file must never take the journal down
+            log_error("importing a CSV")
+            QMessageBox.warning(self, "Import", as_written(f"Couldn’t import that file:\n{e}"))
+            return
+        finally:
+            self._importing = False
+        if saved is None or not (saved.trade_ids or saved.updated_ids):
+            return
+        wanted = set(saved.trade_ids)
+        if wanted:
+            editor.rebuild_tags()  # the "Imported" tag may be new: its button appears without a restart
+        self.journal.fills_applied(wanted | set(saved.updated_ids))
+        if wanted:
+            newest = max((t for t in self.db.trades() if t.id in wanted), key=lambda t: (t.trade_date, t.trade_time))
+            self.journal.show_month(newest.year, newest.month)  # the list only: the open trade is left alone
+        self._on_tab(self.tabs.currentIndex())
+        closed = len(saved.closed_ids)
+        (does, n), *rest = [x for x in (("Imported", len(saved.trade_ids)), ("Closed", closed),
+                                        ("Filled in", len(saved.updated_ids) - closed)) if x[1]]
+        self.statusBar().showMessage(f"{does} {n} trade{'s' * (n != 1)}"
+                                     + "".join(f" · {does.lower()} {k}" for does, k in rest), 8000)
 
     def export_csv(self):
         path, _ = QFileDialog.getSaveFileName(self, "Export trades", "recap-journal.csv", "CSV files (*.csv)")

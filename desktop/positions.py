@@ -1,5 +1,6 @@
-"""Positions: the one walk that turns fills into trades, from flat to flat again. The fill review uses
-it (fill_review.RoundTrip is a Position), so the same fills are always the same trades.
+"""Positions: the one walk that turns fills into trades, from flat to flat again. The fill review and every CSV import use
+it (fill_review.RoundTrip and trade_import.Candidate are Positions), so the same fills are the same trades whichever way they
+came in.
 
 Pure: no Qt, no database, no file. It imports nothing of the journal but config, so every other module can use it.
 What each source knows better than this module stays with that source: which fills belong to one account and contract,

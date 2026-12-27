@@ -14,7 +14,7 @@ The app isn't signed by a paid certificate, so Windows is careful with the downl
 Windows' own words can differ a little between versions. This was read in Microsoft's documentation, not tried with a real
 download. A zip isn't marked as downloaded on the PC it was built on, so it installs there even with Smart App Control on.
 
-**Never tell people to switch Smart App Control off.** The browser app in `phone/` runs on any PC.
+**Never tell people to switch Smart App Control off.**
 
 There are tricks that would get an unsigned installer past this, such as hiding it behind a renamed signed program. Recap
 Journal uses none of them: malware does the same, and it would put people's trust, and the app, at risk.

@@ -1,4 +1,5 @@
-"""Audit fixes: how long a trade held over days was held (B2, layout 2: trades.exit_days), the journal's own day for an Orders picture, and an Orders picture from TradingView in another
+"""Audit fixes: how long a trade held over days was held (B2, layout 2: trades.exit_days), a CSV row that leaves out its
+empty last cells (B3), the journal's own day for an Orders picture, and an Orders picture from TradingView in another
 language (F2).
 
 Run (from anywhere):
@@ -32,21 +33,35 @@ import home_zone  # noqa: E402
 import journal_view  # noqa: E402
 import orders_shot as osh  # noqa: E402
 import orders_shot_view as osv  # noqa: E402
+import trade_import as ti  # noqa: E402
 from db import Database, Trade, TradeImage  # noqa: E402
 
 setUpModule, tearDownModule = opened.setUpModule, opened.tearDownModule
 _numbers = itertools.count(1)
 
+HEADER = "Account,Instrument,Direction,Size,Opened,Closed,Entry Price,Exit Price,Net P/L,Comment"
+# Long 1 MNQ from 10:00 on 1 Dec to 12:00 on 2 Dec: held 26 hours. The row has no Comment cell at all (9 cells under
+# 10 column names), as some exporters write an empty last cell.
+HELD_A_DAY = "A1,MNQZ6,Long,1,2026-12-01 10:00:00,2026-12-02 12:00:00,25600,25700,200"
+MAPPING = {"kind": "trades",
+           "cols": {"symbol": "Instrument", "date": "Opened", "side": "Direction", "qty": "Size",
+                    "entry_price": "Entry Price", "exit_price": "Exit Price", "exit_date": "Closed", "pnl": "Net P/L",
+                    "account": "Account"},
+           "day_first": False}
 
 
 class HeldOverDays(opened.Case):
     """B2: a trade keeps how many days after its entry date it was closed, so its duration is right."""
 
-    def held(self) -> Trade:
-        """Long 1 MNQ from 10:00 on 1 Dec to 12:00 on 2 Dec: held 26 hours."""
-        return self.db.trade(self.db.save_trade(Trade(
-            trade_date="2026-12-01", trade_time="10:00", exit_time="12:00", exit_days=1, symbol="Micro E-mini NASDAQ (MNQ)",
-            outcome="win", amount=200.0, entry_price=25600.0, exit_price=25700.0, contracts=1.0, strategy="Reversal")))
+    def imported(self, *rows: str) -> Trade:
+        table = ti.read_table("\n".join((HEADER, *rows)) + "\n", name="export.csv")
+        self.assertEqual(table.problems, [])
+        zone = home_zone.name()   # the file's times are the journal's: nothing is moved
+        pv = ti.preview(table, "generic", self.db, zone=ti.Zone(zone), mapping=dict(MAPPING, zone=zone))
+        account = self.db.accounts()[0].id
+        saved = ti.save(self.db, pv.candidates, {"A1": account}, backup=False)
+        self.assertEqual((len(saved.trade_ids), saved.failed), (1, []))
+        return self.db.trade(saved.trade_ids[0])
 
     def editor(self, t: Trade) -> journal_view.TradeEditor:
         editor = journal_view.TradeEditor(self.db)
@@ -63,14 +78,18 @@ class HeldOverDays(opened.Case):
         self.assertEqual(Trade(trade_time="23:00", exit_time="01:00").duration_minutes, 120)
         self.assertEqual(Trade(trade_time="10:00", exit_time="12:00").duration_minutes, 120)
 
-    def test_a_saved_trade_held_overnight_and_more_shows_26h(self):
-        t = self.held()
+    def test_an_imported_trade_held_overnight_and_more_shows_26h(self):
+        t = self.imported(HELD_A_DAY)
         self.assertEqual((t.trade_date, t.trade_time, t.exit_time, t.exit_days), ("2026-12-01", "10:00", "12:00", 1))
         self.assertEqual(t.duration_label, "26h")
         self.assertEqual(self.db.conn.execute("SELECT exit_days FROM trades WHERE id = ?", (t.id,)).fetchone()[0], 1)
 
+    def test_a_same_day_import_has_no_days(self):
+        t = self.imported("A1,MNQZ6,Long,1,2026-12-01 10:00:00,2026-12-01 12:30:00,25600,25700,200,")
+        self.assertEqual((t.exit_days, t.duration_label), (0, "2h 30m"))
+
     def test_it_keeps_its_days_when_it_is_edited_and_saved_again(self):
-        t = self.held()
+        t = self.imported(HELD_A_DAY)
         editor = self.editor(t)
         self.assertIn("26H", editor.time_label.text().upper())   # the editor shows how long it really ran
         editor.notes.setPlainText("held through the night")   # an edit that has nothing to do with the times
@@ -108,8 +127,8 @@ CLOSED_NEXT_DAY = [opened.ENTRY, _next_day(opened.TARGET_GONE, "09:20:00"), _nex
 HELD = 24 * 60 + 30
 
 
-class ClosedOverDays(opened.Case):
-    """B2: every way a trade gets its exit (a screenshot closing one that is still open, a screenshot making
+class ClosedOverDays(opened.FileCase):
+    """B2: every way a trade gets its exit (a file or a screenshot closing one that is still open, a screenshot making
     it) keeps the days it was held, so a trade held over a day doesn't show half an hour."""
 
     def read_next_day(self, orders):
@@ -121,7 +140,19 @@ class ClosedOverDays(opened.Case):
         self.assertEqual((t.trade_date, t.trade_time, t.exit_time, t.exit_days), ("2026-12-03", "09:00", "09:30", 1))
         self.assertEqual(t.duration_minutes, HELD)
 
-    def test_a_screenshot_closes_a_trade_still_open_the_next_day(self):
+    def test_a_csv_file_closes_a_trade_still_open_the_next_day(self):
+        for route in (opened.files.tradovate_fills, opened.files.tradovate_orders, opened.files.generic_trades):
+            with self.subTest(route.__name__):
+                super().setUp()   # a fresh journal
+                tid = self.opened().id
+                pv = self.preview(route, CLOSED_NEXT_DAY)
+                (c,) = pv.candidates
+                self.assertIsNotNone(c.update.closes, c.update.nothing)
+                saved = ti.save(self.db, pv.candidates, backup=False, updates=[c.update])
+                self.assertEqual(saved.closed_ids, [tid])
+                self.assertHeld(self.db.trade(tid))
+
+    def test_a_sync_closes_a_trade_still_open_the_next_day(self):
         tid = self.opened().id
         self.read_next_day(CLOSED_NEXT_DAY)
         self.assertEqual(self.only().id, tid)
@@ -195,6 +226,26 @@ class LayoutTwo(unittest.TestCase):
         t.exit_days = 1
         journal.save_trade(t)
         self.assertEqual(journal.trade(t.id).duration_label, "24h 45m")
+
+
+class ShortRows(unittest.TestCase):
+    """B3: a row that leaves out its empty last cells is a row of the table, not "has 9 columns, the header has 10"."""
+
+    def test_a_row_without_its_empty_last_cells_is_read(self):
+        t = ti.read_table(f"{HEADER}\n{HELD_A_DAY}\n", name="export.csv")
+        self.assertEqual(t.problems, [])
+        self.assertEqual(len(t.rows), 1)
+        self.assertEqual((t.rows[0].cells["net p/l"], t.rows[0].cells["comment"]), ("200", ""))
+        self.assertEqual(t.rows[0].text, HELD_A_DAY)   # what the row said, as it said it
+
+    def test_a_row_of_a_few_cells_is_still_a_problem(self):
+        t = ti.read_table(f"{HEADER}\n{HELD_A_DAY}\nTotal,200\n", name="export.csv")
+        self.assertEqual(len(t.rows), 1)
+        self.assertEqual([(p.line, p.reason) for p in t.problems], [(3, "has 2 columns, the header has 10")])
+
+    def test_a_row_with_more_cells_than_the_header_is_still_a_problem(self):
+        t = ti.read_table(f"{HEADER}\n{HELD_A_DAY},x,y\n", name="export.csv")
+        self.assertEqual([(p.line, p.reason) for p in t.problems], [(2, "has 11 columns, the header has 10")])
 
 
 def word(text: str) -> osh.Word:

@@ -32,8 +32,8 @@ Errors, crashes and what each import did are written to `recap-journal.log` in t
   - **Outcome** (optional): Hit Take Profit / Hit Stop Loss / Closed Manually (shows *Exit price*) / Break-even. The P/L is worked out from risk, entry, stop loss, take profit and RR — TP = risk × RR, SL = −risk, manual = risk × (exit − entry) ÷ (entry − stop) for longs and shorts, BE = 0 — shown in dollars and R, and Win / Loss / Breakeven is set for you. Tick **Override** by the amount to type the P/L yourself (marked in amber, and ✎ in lists). With no outcome picked it works as before.
   - **Screenshots**: as many as you like per trade, each labelled with a timeframe (quick-pick buttons or *Other*). Add with *Add image…*, *Paste* / Ctrl+V or drag-and-drop. Edit the labels with *Edit labels…* or **Tags → Manage timeframes…**.
   - **Read prices from a screenshot** (offline): pasting or uploading a TradingView screenshot reads the coloured labels on its right-hand price axis — red = stop loss, grey = entry, green = take profit (blue, black and other colours are ignored) — and suggests them under the boxes that are empty: “4095 from screenshot, confirm”, with **Accept**, **Edit** and **Dismiss**. Nothing is filled in until you choose (and kept once you press Save), and the suggestion waits with the trade until you do. Removing the screenshot removes what only it showed. **Read prices & times** runs it on the selected screenshot. A price that can't be right (too far from the entry, on its wrong side, not on the contract's tick) isn't suggested, and the reason is shown. The line under a box says where its value came from. Accepting a stop loss works out an empty risk, which follows the symbol, entry, stop and contracts until you type one. Needs the free Tesseract OCR: `winget install UB-Mannheim.TesseractOCR`.
-  - **Read entry / exit times from a screenshot** (offline, `time_reader.py`): finds TradingView's trade arrows (blue ↑ buy, red ↓ sell; the last arrow is the exit, the one before it on the other side the entry) and reads the time the **Candle Times** indicator prints under each arrow's candle. These are candle open times, in the indicator's timezone (keep it on your journal's time zone). When the chart's bottom time axis can be read, it double-checks the minutes. A time is only filled when it reads clearly; otherwise the box is left blank with an amber outline and the reason underneath. On paste it only fills empty times (a new trade's starting "now" time counts as empty); **Read prices & times** fills both. Trades with fills from an Orders screenshot keep those exact times. For best results zoom in so the label under each arrow stands alone, and set Candle Times' text colour to white: faint grey labels are only accepted when the time axis confirms them.
-  - **Partials**: tick *Took partials* to log each partial exit (price, contracts, P/L) plus the runner's final exit (Hit Take Profit / Stop Loss / Closed Manually / Break-even). Leave a P/L blank and it's worked out as risk × share of the position × (exit − entry) ÷ (entry − stop) — needs every exit's contracts plus Risk, Entry and Stop loss — or type it. The trade's P/L and R are the total of every exit. The screenshot review fills the partials in from the exits that really happened, with how each one ended, when they add up to the trade exactly; otherwise they stay empty and the reason is shown. A trade closed in one go gets its **Outcome** instead. What you typed is never replaced. For trades already in your journal, **Fill in from fills** does the same. A trade that is still open gets the partials taken so far, and the next screenshot adds the rest. Under each exit stand its time, its R and what closed it, with **Screenshot** until you change it.
+  - **Read entry / exit times from a screenshot** (offline, `time_reader.py`): finds TradingView's trade arrows (blue ↑ buy, red ↓ sell; the last arrow is the exit, the one before it on the other side the entry) and reads the time the **Candle Times** indicator prints under each arrow's candle. These are candle open times, in the indicator's timezone (keep it on your journal's time zone). When the chart's bottom time axis can be read, it double-checks the minutes. A time is only filled when it reads clearly; otherwise the box is left blank with an amber outline and the reason underneath. On paste it only fills empty times (a new trade's starting "now" time counts as empty); **Read prices & times** fills both. Trades with fills from an Orders screenshot or a CSV file keep those exact times. For best results zoom in so the label under each arrow stands alone, and set Candle Times' text colour to white: faint grey labels are only accepted when the time axis confirms them.
+  - **Partials**: tick *Took partials* to log each partial exit (price, contracts, P/L) plus the runner's final exit (Hit Take Profit / Stop Loss / Closed Manually / Break-even). Leave a P/L blank and it's worked out as risk × share of the position × (exit − entry) ÷ (entry − stop) — needs every exit's contracts plus Risk, Entry and Stop loss — or type it. The trade's P/L and R are the total of every exit. The screenshot review and the CSV imports fill the partials in from the exits that really happened, with how each one ended, when they add up to the trade exactly; otherwise they stay empty and the reason is shown. A trade closed in one go gets its **Outcome** instead. What you typed is never replaced. For trades already in your journal, **Fill in from fills** does the same. A trade that is still open gets the partials taken so far, and the next screenshot adds the rest. Under each exit stand its time, its R and what closed it, with **Screenshot** until you change it.
   - **Reduced risk** (Yes = a valid setup taken at smaller size) and **Rules followed** (Yes / No / blank).
   - **Your own questions**: **Tags → Manage questions…** adds questions asked on every trade, answered with Yes / No, a rating from 1 to 5 or one answer from your list. Answering is always optional. Renaming a question or an answer keeps what you answered; an archived question is no longer asked, and past trades keep their answers.
   - **View on chart** (top of the trade, and on each Review › Gallery card): opens the trade's symbol and timeframe (the selected screenshot's label, else the first one with a label, else 15m) in TradingView, in your default browser. The link (`chart_link.py`) holds nothing else about the trade. Greyed out until the trade has a symbol.
@@ -60,7 +60,7 @@ A new journal starts on this PC's time zone; the first-run window shows it, and 
 
 ## Trades from Orders screenshots
 
-**The trade review.** Paste a screenshot of TradingView's Orders panel into a trade, or press **Import** (Ctrl+I): it is read on this PC (`orders_shot.py`, with the free Tesseract OCR program).
+**The trade review.** Paste a screenshot of TradingView's Orders panel into a trade, or press **Import → Orders screenshot…**: it is read on this PC (`orders_shot.py`, with the free Tesseract OCR program).
 The journal groups them into positions, per exact contract (`MGCZ2026` and
 `MGCG2027` are never mixed), and matches each to a trade by symbol and
 time (`fill_review.py`). It then shows a review window (`fill_review_view.py`): clear matches fill in **empty** entry /
@@ -88,8 +88,8 @@ window (tests: `tests\test_fill_review.py`, `tests\test_fill_review_db.py`, `tes
   tells you.
 
 **A trade that is already in the journal is never made a second time.** Fills are recognised by their key and by
-their order number, so a trade that came in while an order was only
-partly filled shows as already in your journal, whatever time or symbol it was saved with. A position with no fills in
+their order number, so a trade imported from Tradovate's Fills or Orders report (or read while an order was only
+partly filled) shows as already in your journal, whatever time or symbol it was saved with. A position with no fills in
 the journal is still checked against every trade on its day and the day either side: one in the same market with
 the same size and an entry price within a tick comes up as "Looks like the trade of … already in your journal",
 set to "Don't apply" with that trade to pick ("Create a new trade" stays in the list for when it really is another
@@ -102,11 +102,13 @@ new trade is saved.
 **A trade that is still open is not a fault, and a cut-off table is not guessed at.** Import while you are in a trade
 and the window is set to **Create as open** when a working stop or target shows that you are in it (otherwise it
 asks). It is listed as "Open" in the Journal and left out of every stat, total and export. Import a new screenshot
-after it closes, and that same trade is closed, with its result: never a second
+after it closes, or import a CSV file with its exits, and that same trade is closed, with its result: never a second
 one. What you typed, cleared or left unticked on it stays. You can also close it by hand, by filling in its result.
 When the rows that tie the new fills to that trade have left the table (it may have closed, and these be the next
 trade), the window asks instead of closing it: take the screenshot on the day it closes, with Orders on **All**. It also asks when
-your working stop or target is for fewer contracts than the rows listed leave open.
+your working stop or target is for fewer contracts than the rows listed leave open. If a file of closed pairs was
+imported while part of a trade was still open, the next screenshot goes on with that trade: it keeps the file's result until
+the rest has closed, then gets the whole one. Choose **Create as open** there only if it really is another trade.
 Where the fills alone can't tell a whole Orders table from one that starts part-way, your orders are asked:
 
 - the open trade has a working order on its closing side (its stop or target), or an earlier trade was closed by a
@@ -124,7 +126,7 @@ With no such evidence (the Orders tab on its Filled view, or market orders in an
 while a trade is open can still read as a closed trade: keep Orders on **All** and check the card before pressing
 Apply.
 
-**Orders, on the trade page.** A trade made from a screenshot shows what its orders and fills prove
+**Orders, on the trade page.** A trade made from a screenshot or a CSV file shows what its orders and fills prove
 (`orders_panel.py`): the first and last stop and when it was moved, each target, and each exit with its P/L and R. What
 can't be proved is said, never guessed, and a stop, target or risk that is missing is flagged beside its box.
 
@@ -156,15 +158,45 @@ against (unticked, the price isn't suggested). What isn't found stays blank and 
 from `CONTRACT_SPECS` in `config.py` (e.g. MGC $1 per 0.10, GC $10 per 0.10, MNQ $0.50 per 0.25, NQ $5 per 0.25),
 which gives the trade its R multiple; a risk you typed is only replaced if you tick it, and no stop loss means no risk
 (flagged). **Contracts** is the biggest position held and the risk is left to you when you scaled in and out or the
-stop covered only part of the position. The exact fills, to the second, are kept with the
+stop covered only part of the position, as for an imported trade. The exact fills, to the second, are kept with the
 trade (`trade_fills` table) and listed under it in the editor. The exit price is now kept on every trade; the P/L
 still uses it only for "Closed Manually".
 
-**Afterwards.** Such a trade is saved like any other, so stats, the calendar and the gallery treat it like the rest. What the
-picture doesn't say is left blank: strategy, notes and tags. It is tagged **Screenshot** (Tags → Manage tags, category
-*Source*; rename it if you like). The journal sets this tag itself, so it can't be switched off on a trade. A journal from an
-older version can also hold trades tagged **Imported**, from CSV files: they are kept as they are, but this version reads no
-CSV files.
+## Importing trades from a CSV file
+
+**Import** (the plain button beside **+ New trade** on the Journal tab, Ctrl+I, or **File → Import trades from CSV**) reads a broker's export file and turns it into trades. Pick the source, then the file (the file window always opens in Downloads):
+
+- **Tradovate**: any of the Fills, Orders, Performance or Position History reports (Reports → pick the report and dates → **Download CSV**). The Fills report is the best one: it has every execution with its exact time in UTC. Import the file as it was downloaded; one that was opened and saved again in a spreadsheet loses its fill numbers and seconds (a re-saved Performance or Position History report is refused for that reason). To get stop losses and take profits too, pick the **Fills and Orders reports together** (hold Ctrl), or press **Add Orders file…** in the preview; see below.
+- **DeepCharts**: Trading → Strategy Report → Generate Report → **Export CSV** (columns `Symbol;Quantity;Entry DT;Entry Price;Exit DT;Exit Price;ProfitLoss`).
+- **Generic CSV**: any other file. You say which column is which (symbol, date / time, long or short, contracts, entry and exit price, and optionally P/L, account, stop loss and up to four take profits), and whether each row is a finished trade or a single buy or sell. The choice is remembered for the next file with the same columns. A Tradovate or DeepCharts file the journal doesn't recognise lands here too; nothing is guessed.
+
+Before anything is saved you get a **preview**: one row per trade with date, time, symbol, long / short, contracts, entry, exit, P/L, stop loss, take profit, risk and R, each with a tick box (and **Select all**). Hover a cell to see where its value comes from, or why it is blank. **Import N trades** saves the ticked ones; **Cancel** saves nothing.
+
+- **Partial fills are grouped** into one trade per account and contract, from flat to flat again: contracts is the biggest position held, entry and exit are the size-weighted averages, and a single fill that closes one position and opens the opposite one is split into two trades.
+- **Duplicates** are flagged and unticked: *Already in your journal* (the very same fills were imported or read before, or a trade with the same market, minute, size and entry price exists) and *Looks like one you have* (a trade in the same market and account within 15 minutes at about the same price). Hover the flag to see which trade it means. Importing the same file twice therefore adds nothing.
+- **Rows that couldn't be read** are listed at the bottom with the row number and the reason; a position **still open** at the end of the file is shown but can't be imported until it is closed. A trade that is still open in your journal (from a screenshot) is closed by the file instead of being imported again. A file of closed pairs (Performance, Position History, DeepCharts) can't show contracts you still hold, so there you tick the box yourself.
+- **Times** are converted to your journal's time zone, and the preview says which zone the file's times were taken to be in: UTC for Tradovate's Fills report (the file says so); this PC's clock on the day of the download for Tradovate's other reports (that is how Tradovate writes them); your journal's time zone, as an assumption, for DeepCharts and Generic CSV files that don't state a zone. Change it in **Times in the file** if that's wrong: for DeepCharts it should match Settings → General → Time Zone in DeepCharts.
+- The **exact contract** is kept (`MGCZ6` in the file is stored as `MGCZ2026`), so *View on chart* opens that contract. A file that only gives `MNQ` gets the contract worked out from the date, as for a trade typed by hand.
+- The **P/L** is the file's own figure where it has one, otherwise it is worked out from the fills (before commissions and fees, like the screenshot review), using `CONTRACT_SPECS` in `config.py`. A contract not listed there gets $0 for you to type in.
+
+### Stop loss and take profit
+
+- **Where they come from**: Tradovate's Orders report, alone or together with the Fills report, or the Stop loss / Take profit columns you choose for a Generic CSV. Tradovate's Fills, Performance and Position History reports and DeepCharts' Strategy Report don't have them; the preview says so and the trades still import. The Orders report can't be combined with Performance or Position History.
+- **With Fills and Orders together**, trades come only from the Fills report, so nothing is counted twice. If the two files don't belong together, the preview says why and reads no stops or targets.
+- **Nothing is guessed.** The stop is left blank, with the reason, when it was moved to the entry or beyond, had several prices, was a trailing stop, or could belong to another trade. The report shows the price an order ended at: if you only tightened a stop, its first price may not be in the file.
+- **Risk** is worked out from the entry, stop and contracts. It stays blank when that wouldn't be exact, for example when you scaled in and out or the stop covered only part of the position.
+- **Several take profits**: the nearest to the entry is saved as the Take profit, and all of them are kept with the trade. The trade screen lists them under **Take profit** ("TP orders in the file: …") when they say more than the box does.
+- **Trades already in your journal** can get their missing stop loss, take profit and risk from the Orders report: leave **Fill in what's missing on N trades already in your journal** ticked. Only blanks are filled, and only on trades whose order numbers match exactly. It also fills in their partials when they have none and no Outcome, and how the runner ended when that is blank. Trades whose P/L is worked out from an Outcome or from partials you typed, and a trade you are editing with unsaved changes, are left alone; the preview and the message at the end say which.
+
+These readings were built from made-up Orders reports, not a real export, so check the first one you import against your own trades.
+
+### After the import
+
+Imported trades are saved the same way as any other trade, so stats, the calendar, and the gallery treat them like the rest. What the file doesn't say is left blank: strategy, notes, tags and screenshots, and any stop loss, take profit or risk that couldn't be read. They are tagged **Imported**, and trades with fills from an Orders screenshot are tagged **Screenshot** (Tags → Manage tags, category *Source*; rename them if you like). The journal sets these two tags itself, so they can't be switched off on a trade. Whenever some imported trades still lack a stop loss or risk a tick box **Imported, missing stop or risk (N)** appears above the Journal list: tick it to list them from every month and finish them one after another. A copy of the journal from just before each import is kept in `backups\before-import-….db` (the last 5).
+
+Worth knowing: picking an **Outcome** on it works the P/L out by the usual formula, replacing the file's figure (tick **Override** to keep the file's); and the screenshot review recognises trades imported from Tradovate's Fills or Orders report by their order numbers, so a screenshot of a day you already imported that way shows them as already in your journal. Trades from other files hold no order numbers: those are offered for you to confirm.
+
+The reading is in `trade_import.py`, grouping fills into trades in `positions.py` (the screenshot review uses the same one), matching orders to trades in `order_match.py`, the window in `import_view.py`. Tests: `.venv\Scripts\python.exe -m unittest discover -s tests` (sample files for every format are in `tests\samples` and `tests\samples_sltp`, written by `tests\make_samples.py`).
 
 ## Extending
 

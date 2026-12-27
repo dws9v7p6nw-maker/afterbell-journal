@@ -1,11 +1,11 @@
 """Open trades: bringing one up to date with its fills, and closing it. One place, so a trade closes the same way
-whether the fill review or you bring its exits.
+whether the fill review or a CSV import brings its exits.
 
-Only what the fill review itself wrote is replaced (Database.written remembers it): what you typed, cleared or
+Only what the fill review or an import itself wrote is replaced (Database.written remembers it): what you typed, cleared or
 left unticked stays, and is said. That goes for the result too: a trade closed from a file that didn't have all of it is
 put right by the next screenshot that does, as long as the result is still the one written then.
 The fills are the record of every exit. How the trade ended is filled in from them in one place too (put_ending), for a
-trade made, filled in or closed by the fill review: its partials when there were two exits or more, else its
+trade made, filled in or closed by the fill review or an import: its partials when there were two exits or more, else its
 Outcome. What counts as one exit, and what it is called, is decided in trade_exits.py.
 """
 from __future__ import annotations

@@ -18,7 +18,7 @@ WORDS = re.compile(r"anthropic|claude|openai|ollama|gemini|mistral|huggingface|t
 
 
 def app_files() -> list[Path]:
-    """What new people get: the app and how it is built (not the tests, not the phone app)."""
+    """What new people get: the app and how it is built (not the tests)."""
     return [*DESKTOP.glob("*.py"), DESKTOP / "requirements.txt", *(ROOT / "tools").glob("*.py")]
 
 

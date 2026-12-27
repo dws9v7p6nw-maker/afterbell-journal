@@ -110,7 +110,7 @@ if _style.LAB:  # design-lab looks: a real half star instead of "½"
 
 def short_symbol(symbol: str) -> str:
     """'Micro E-mini NASDAQ (MNQ)' -> 'MNQ', 'Micro Gold (COMEX)' -> 'MGC': the contract's ticker, for places too
-    narrow for the full name (the phone app does the same). Uses the mapping "View on chart" already has; a symbol
+    narrow for the full name. Uses the mapping "View on chart" already has; a symbol
     with no shorter ticker comes back unchanged. Display only: the stored symbol is never touched."""
     try:
         root = journal_root(symbol)
@@ -236,7 +236,7 @@ class Card(QFrame):
 
     classic  a raised surface: rounded fill, hairline border and a soft painted shadow. The shadow is
              painted (not a QGraphicsEffect) so text keeps crisp ClearType rendering.
-    phone    no box at all, like the phone app: the section sits straight on the black under a faint
+    phone    no box at all: the section sits straight on the black under a faint
              hairline; clickable cards shade softly on hover.
 
     set_colors() gives the card a fill: green / red days on the calendar, the day pop-up (shadow=True).

@@ -1,5 +1,5 @@
 """How a trade went (trade_exits.py, closing.put_ending): the partials, the Outcome and the words for them, from the
-fills and orders, the same for the screenshot import and the trade page.
+fills and orders, the same for the screenshot import, the CSV imports and the trade page.
 
 Run (from anywhere):
     python -I -B -X utf8 -m unittest discover -s tests -p "test_partials.py" -v
@@ -21,6 +21,7 @@ for _p in (str(TESTS), str(TESTS.parent)):
         sys.path.insert(0, _p)
 
 import test_open_trades as opened  # noqa: E402  (first: it sets the data folder and the one QApplication)
+import test_positions as files  # noqa: E402
 from test_fill_review_dialog import BOXES  # noqa: E402
 from test_tracking import BUY, CANCELLED, DAY, SELL, WORKING, at, o, payload  # noqa: E402
 
@@ -31,6 +32,7 @@ import fill_review as fs  # noqa: E402
 import fill_review_view  # noqa: E402
 import journal_view  # noqa: E402
 import trade_exits  # noqa: E402
+import trade_import as ti  # noqa: E402
 from db import Trade, TradeExit  # noqa: E402
 from tracking import Exit, Target, Track  # noqa: E402
 
@@ -333,7 +335,9 @@ class AlreadyThere(Case):
 
     def test_saying_how_it_ended_leaves_the_fills_p_l(self):
         for price, pnl in ((4091, -270), (4104, 120)):
-            self.bring([o(1, BUY, "Market", 3, 4100, "09:00:00"), o(2, SELL, "Market", 3, price, "09:20:00")])
+            (c,) = files.tradovate_performance([files.o(1, BUY, "Market", 3, 4100, "09:00:00"),
+                                                files.o(2, SELL, "Market", 3, price, "09:20:00")])
+            ti.save(self.db, [c], backup=False)
             t = self.only()
             t.stop_price, t.target_price, t.risk_amount, t.strategy = 4090, 4110, 300, "Reversal"
             self.db.save_trade(t)
@@ -450,6 +454,133 @@ class AlreadyThere(Case):
         self.assertFalse(editor.pnl_override.isHidden())
         self.assertTrue(editor.save())
         self.assertEqual((self.only().pnl, self.only().pnl_typed), (-310, True))
+
+
+class Files(Case):
+    def test_every_csv_format_gives_the_partials(self):
+        orders = [(n, side, "Market", qty, price, when, "Filled") for n, side, _k, qty, price, when, _s in
+                  (x for x in HELD_ONE if x[-1] == "Filled")]
+        for read in (files.tradovate_fills, files.tradovate_orders, files.tradovate_performance,
+                     files.tradovate_positions, files.deepcharts, files.generic_fills, files.generic_trades):
+            with self.subTest(read.__name__):
+                (c,) = read([files.o(x[0] % 100, *x[1:5], x[5].strftime("%H:%M:%S")) for x in orders])
+                saved = ti.save(self.db, [c], backup=False)
+                self.assertEqual(saved.failed, [])
+                t = self.only()
+                if read is files.tradovate_positions and not t.exits:   # (it may give one average exit)
+                    self.assertEqual(len(c.exits), 1)
+                else:
+                    self.assertEqual(self.partials(t), [(4105, 2, 100), (4100, 1, 0)])
+                    self.assertIn(t.exits[-1].result, ("", "manual"))    # no order or a market order: never "stopped"
+                self.db.delete_trade(t.id)
+
+    def test_a_file_whose_p_l_isnt_the_fills_leaves_them_empty(self):
+        (c,) = files.tradovate_fills([files.o(1, BUY, "Market", 2, 4100, "09:00:00"),
+                                      files.o(2, SELL, "Market", 1, 4105, "09:20:00"),
+                                      files.o(3, SELL, "Market", 1, 4110, "09:30:00")])
+        c.file_pnl = 146.0
+        ti.save(self.db, [c], backup=False)
+        self.assertEqual((self.only().exits, self.only().pnl), ([], 146.0))
+
+
+def orders_report(orders: list[tuple]):
+    """The Orders file with the prices its stops and limits were at."""
+    return files.grouped("tradovate_orders", files.header("tradovate_orders.csv"), [
+        {"Order ID": number, "Account": files.ACCOUNT, "B/S": side.title(), "Quantity": qty, "Contract": "MGCZ6",
+         "Type": kind, "Status": "Canceled" if status == CANCELLED else status, "Timestamp": files.clock(at_),
+         **({"Stop Price" if kind == "Stop" else "Limit Price": price} if kind != "Market" else {}),
+         **({"avgPrice": price, "filledQty": qty, "Fill Time": files.clock(at_)} if status != CANCELLED else {})}
+        for number, side, kind, qty, price, at_, status in
+        [(*x[:2], {"Stop Loss": "Stop", "Take Profit": "Limit"}.get(x[2], x[2]), *x[3:]) for x in orders]])
+
+
+class OneAfterTheOther(opened.FileCase, Case):
+    """The same trade from a file and from the screenshot import: what one knows better is added, and nothing true is lost."""
+
+    def file_in(self, route, orders):
+        preview = self.preview(route, orders)
+        saved = ti.save(self.db, preview.candidates, backup=False,
+                        updates=[c.update for c in preview.candidates if c.update is not None])
+        self.assertEqual((saved.failed, saved.update_skipped), ([], []))
+
+    def story(self) -> str:
+        return trade_exits.story(self.db.track(self.only().id))
+
+    def test_a_stop_that_slipped_is_one_exit_in_every_file(self):
+        slipped = [o(1, BUY, "Market", 3, 4100, "09:00:00"), o(2, SELL, "Market", 1, 4095, "09:20:00"),
+                   o(3, SELL, "Market", 2, 4094.9, "09:20:00")]
+        for route in (files.tradovate_fills, files.tradovate_performance, files.tradovate_positions, files.deepcharts):
+            self.file_in(route, slipped)
+            t = self.only()
+            self.assertEqual((t.exits, t.exit_outcome, t.pnl), ([], "", -152), route.__name__)
+            self.assertEqual(self.story(), "Closed in one go: all 3 contracts at about 4094.93.")
+            self.db.delete_trade(t.id)
+
+    def test_sync_says_how_the_runner_of_a_file_ended(self):
+        self.file_in(files.tradovate_fills, HELD_ONE)
+        self.assertEqual(self.only().exits[-1].result, "")
+        dialog = self.review(HELD_ONE, apply=False)
+        (card,) = dialog.cards
+        self.assertEqual(card.boxes[fs.ENDING].text(), "Fill in how the runner ended: Break-even")
+        dialog._apply()
+        self.assertEqual(self.only().exits[-1].result, "be")
+        self.assertEqual(self.review(HELD_ONE, apply=False).cards, [])
+
+    def test_a_target_hit_after_the_last_sync_isnt_called_missed(self):
+        bracket = [o(1, BUY, "Market", 2, 4100, "09:00:00"), o(2, SELL, "Take Profit", 2, 4110, "09:00:00", WORKING),
+                   o(3, SELL, "Stop Loss", 2, 4090, "09:00:00", WORKING)]
+        hit = [bracket[0], o(2, SELL, "Take Profit", 2, 4110, "09:20:00"),
+               o(3, SELL, "Stop Loss", 2, 4090, "09:20:00", CANCELLED)]
+        for route in (files.tradovate_fills, files.tradovate_performance):
+            self.bring(bracket, "09:10:00")
+            self.file_in(route, hit)
+            self.assertFalse(self.only().is_open)
+            self.assertEqual(self.story(), "Closed in one go: all 2 contracts at 4110.")
+            if route is files.tradovate_fills:
+                self.review(hit)
+                self.assertEqual((self.story(), self.only().exit_outcome),
+                                 ("Take profit hit: all 2 contracts at 4110.", "tp"))
+            self.db.delete_trade(self.only().id)
+
+    def test_an_orders_file_doesnt_bring_a_deleted_target_back(self):
+        self.review(HELD_ONE)
+        said = self.story()
+        self.file_in(orders_report, HELD_ONE)
+        self.assertEqual(self.story(), said)
+        self.db.delete_trade(self.only().id)
+        self.file_in(orders_report, HELD_ONE)   # alone, it can't say which target was deleted when
+        self.assertEqual(self.story(), "3 contracts: 2 at 4105 (take profit), 1 at 4100 (stop, break-even).")
+
+    def test_partials_you_took_out_stay_out(self):
+        for first in (lambda: self.review(HELD_ONE), lambda: self.file_in(orders_report, HELD_ONE)):
+            first()
+            t = self.only()
+            self.assertEqual(len(t.exits), 2)
+            t.strategy = "Reversal"
+            self.db.save_trade(t)
+            editor = self.editor(self.only())
+            editor.exits.toggle.click()
+            self.assertTrue(editor.save())
+            self.file_in(orders_report, HELD_ONE)
+            self.assertEqual(self.only().exits, [])
+            self.db.delete_trade(t.id)
+
+    def test_answering_how_it_ended_doesnt_stop_a_sync_from_finishing_it(self):
+        whole = [o(1, BUY, "Market", 3, 4100, "09:00:00"), o(2, SELL, "Limit", 1, 4105, "09:05:00"),
+                 o(4, SELL, "Limit", 1, 4110, "09:20:00"), o(5, SELL, "Stop", 1, 4098, "09:40:00")]
+        for closed in (1, 2):
+            self.file_in(files.tradovate_performance, [(*whole[0][:3], closed, *whole[0][4:]), *whole[1:closed + 1]])
+            t = self.only()
+            t.strategy = "Reversal"
+            self.db.save_trade(t)
+            editor = self.editor(self.only())
+            self.pick(editor.exits.result if t.exits else editor.exit_outcome, "Hit Take Profit")
+            self.assertTrue(editor.save())
+            self.review(whole)
+            t = self.only()
+            self.assertEqual((t.contracts, t.pnl, [(x.price, x.pnl, x.result) for x in t.exits]),
+                             (3, 130, [(4105, 50, ""), (4110, 100, ""), (4098, -20, "sl")]))
+            self.db.delete_trade(t.id)
 
 
 class WhatCountsAsOne(unittest.TestCase):

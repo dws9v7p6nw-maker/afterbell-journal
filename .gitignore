@@ -9,10 +9,8 @@ secrets/
 *.log
 
 # Rebuilt or downloaded
-node_modules/
 dist/
 release/
-.vercel/
 .venv/
 __pycache__/
 *.pyc

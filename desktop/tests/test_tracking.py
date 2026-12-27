@@ -41,6 +41,7 @@ assert Path(config.DATA_DIR).resolve().is_relative_to(Path(tempfile.gettempdir()
 import fill_review as fs  # noqa: E402
 import trade_exits  # noqa: E402
 import tracking  # noqa: E402
+import trade_import as ti  # noqa: E402
 from db import Database, Trade  # noqa: E402
 
 DAY = "2026-12-03"
@@ -343,6 +344,8 @@ class WhichStopCameFirst(Case):
         orders = [E2, o(2, SELL, "Stop", 1, 4090, "09:10:00", CANCELLED), o(3, SELL, "Stop", 1, 4096, "09:30:00"),
                   o(4, SELL, "Market", 1, 4095, "09:31:00")]
         self.assertEqual(self.stop(orders), (None, None, None))
+        (c,) = tradovate_with_prices(orders)
+        self.assertEqual((ti.tracked(c).stop, c.protection.stop), (None, None))
 
     def test_a_plain_stop_added_beside_the_bracket_is_not_part_of_it(self):
         self.assertEqual(self.stop([E2, o(2, SELL, "Stop Loss", 1, 4090, "09:31:00"),
@@ -352,6 +355,8 @@ class WhichStopCameFirst(Case):
         orders = [E2, o(2, SELL, "Stop Loss", 2, 4090, "09:20:00", CANCELLED), o(3, SELL, "Stop", 1, 4092, "09:35:00"),
                   o(4, SELL, "Stop", 1, 4090, "09:37:00")]
         self.assertEqual(self.stop(orders), (4090, 200, True))
+        (c,) = tradovate_with_prices(orders)
+        self.assertEqual((c.protection.stop, c.protection.risk), (4090, 200))
 
     def test_a_bracket_with_only_a_stop_replaced_at_breakeven(self):
         orders = [E2, o(2, SELL, "Stop Loss", 2, 4090, "09:12:00", CANCELLED), o(3, SELL, "Stop", 2, 4100, "09:20:00")]
@@ -384,6 +389,8 @@ class WhichStopCameFirst(Case):
     def test_a_plain_stop_for_part_of_the_position_leaves_the_risk_blank(self):
         orders = [E2, o(2, SELL, "Stop", 1, 4090, "09:30:00", CANCELLED), o(3, SELL, "Market", 2, 4105, "09:30:00")]
         self.assertEqual(self.stop(orders), (4090, None, None))
+        (c,) = tradovate_with_prices(orders)
+        self.assertEqual((c.protection.stop, c.protection.risk), (4090, None))
 
     def test_a_bracket_that_grew_with_the_position_covers_it_all(self):
         # average 4100.67: 10.67 x 3 x $10 = 320
@@ -677,11 +684,65 @@ class StopQuantityNotKnown(Case):
                          (None, "the stop order’s quantity couldn’t be read, so type the risk in"))
 
 
-class ExactEntry(Case):
+class FromAFile(Case):
+    def test_the_orders_report_gives_the_same_as_the_sync(self):
+        for name, orders in (("25 November", NOVEMBER_25),
+                             ("targets hit", BRACKET_ROWS("09:10:00") + [o(4, SELL, "Limit", 1, 4105, "09:05:00"),
+                                                                         o(5, SELL, "Limit", 1, 4115, "09:10:00")])):
+            with self.subTest(name):
+                ((_trade, synced),) = self.saved(orders)
+                (c,) = tradovate_with_prices(orders)
+                journal = Database(TMP / f"journal-{next(_numbers)}.db")
+                self.addCleanup(journal.close)
+                saved = ti.save(journal, [c], backup=False)
+                self.assertEqual((saved.trade_ids, saved.failed), ([1], []))
+                track = ti.tracked(c)
+                kept = journal.track(1)      # all of it, with what closed each exit and which targets were cancelled
+                self.assertEqual((kept, [x.how for x in kept.exits], [t.dropped for t in kept.targets]),
+                                 (track, [x.how for x in track.exits], [t.dropped for t in track.targets]))
+                self.assertTrue(all(x.how for x in kept.exits))
+                self.assertEqual((track.stop, track.risk, track.pnl, track.r),
+                                 (synced.stop, synced.risk, synced.pnl, synced.r))
+                self.assertEqual(sorted((t.price, t.qty, t.filled) for t in track.targets),
+                                 sorted((t.price, t.qty, t.filled) for t in synced.targets))
+
+
     def test_the_risk_is_worked_out_from_the_exact_entry(self):
-        ((trade, _track),) = self.saved([o(1, BUY, "Market", 2, 4100, "09:00:00"), o(2, BUY, "Market", 1, 4101, "09:01:00"),
-                                         o(3, SELL, "Stop", 3, 4095, "09:30:00")])
-        self.assertEqual((trade.entry_price, trade.risk_amount), (4100.333333, 160.0))
+        orders = [o(1, BUY, "Market", 2, 4100, "09:00:00"), o(2, BUY, "Market", 1, 4101, "09:01:00"),
+                  o(3, SELL, "Stop", 3, 4095, "09:30:00")]
+        (c,) = tradovate_with_prices(orders)
+        ((trade, _track),) = self.saved(orders)
+        self.assertEqual((c.entry_price, c.protection.risk, trade.risk_amount), (4100.33, 160.0, 160.0))
+
+    def test_a_target_each_row_says_again_is_one_target(self):
+        text = ("Instrument,Direction,Size,Opened,Closed,Entry Price,Exit Price,SL,TP\n"
+                "MGCZ6,Long,2,2026-12-03 10:00:00,2026-12-03 10:05:00,4100,4105,4095,4110\n"
+                "MGCZ6,Long,1,2026-12-03 10:00:00,2026-12-03 10:09:00,4100,4100,4095,4110\n")
+        table = ti.read_table(text)
+        (c,) = ti.preview(table, ti.detect_format(table) or "generic", self.db).candidates
+        self.assertEqual([t.price for t in ti.tracked(c).targets], [4110.0])
+
+
+def tradovate_with_prices(orders: list[tuple]) -> list[ti.Candidate]:
+    """The same orders as Tradovate's Orders report lists them, with each one's own price."""
+    from test_positions import ACCOUNT, clock, header
+    types = {"Stop Loss": "Stop", "Take Profit": "Limit"}
+    columns = header("tradovate_orders.csv")
+    lines = [",".join(columns)]
+    for number, side, kind, qty, price, when, status in orders:
+        kind = types.get(kind, kind)
+        row = {"Order ID": number, "Account": ACCOUNT, "B/S": side.title(), "Quantity": qty, "Contract": "MGCZ6",
+               "Type": kind, "Status": "Canceled" if status == CANCELLED else status, "Timestamp": clock(when)}
+        if kind != "Market":
+            row |= {"decimalStop" if kind == "Stop" else "decimalLimit": price,
+                    "Stop Price" if kind == "Stop" else "Limit Price": price}
+        if status == FILLED:
+            row |= {"avgPrice": price, "filledQty": qty, "Fill Time": clock(when)}
+        lines.append(",".join(str(row.get(name, "")) for name in columns))
+    parsed = ti.parse(ti.read_table("\n".join(lines) + "\n"), "tradovate_orders", pc_offset=660)
+    cands = ti.build(parsed)
+    ti.protect(parsed, cands)
+    return cands
 
 
 if __name__ == "__main__":

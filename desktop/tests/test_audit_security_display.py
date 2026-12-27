@@ -39,12 +39,15 @@ config.SHOTS_DIR.mkdir(parents=True, exist_ok=True)
 from PySide6.QtCore import QSize, Qt  # noqa: E402
 from PySide6.QtGui import QPixmap, QResizeEvent, QTextDocument  # noqa: E402
 from PySide6.QtGui import Qt as GuiQt  # noqa: E402
-from PySide6.QtWidgets import QApplication, QLabel, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox, QWidget  # noqa: E402
 
 APP = QApplication.instance() or QApplication(["test_audit_security_display"])
 
+import import_view  # noqa: E402
+import trade_import as ti  # noqa: E402
 import widgets  # noqa: E402
 from db import Database  # noqa: E402
+from import_view import C_SYMBOL, ImportDialog  # noqa: E402
 from widgets import ElidedLabel, ImageViewer, TitleAndCaption  # noqa: E402
 
 PICTURE = "<img src='\\\\localhost\\C$\\audit-poc.png'>"   # what the audit used: a picture on a share of this PC
@@ -89,6 +92,97 @@ class TheCheckItself(unittest.TestCase):
         for text in ("", "MNQZ6", "Bank Holiday & more", "a < b > c", "line one\nline two"):
             self.assertEqual(widgets.as_written(text), text)
         self.assertIn("&lt;img", widgets.as_written(PICTURE))
+
+
+# ---- S2: an imported CSV ---------------------------------------------------------------------------------------
+
+class CsvText(unittest.TestCase):
+    def setUp(self):
+        self.work = Path(tempfile.mkdtemp(prefix="tj-audit-csv-", dir=DATA))
+        self.db = Database(self.work / "journal.db")
+        self.addCleanup(self.db.close)
+        self.boxes = []
+        for kind in ("warning", "information"):
+            patcher = mock.patch.object(QMessageBox, kind, lambda *a, **_k: self.boxes.append(a))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(QMessageBox, "question", return_value=QMessageBox.No)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def open(self, text: str) -> ImportDialog:
+        dlg = ImportDialog(self.db, ti.read_table(text, "audit.csv"), "generic")
+        dlg.setAttribute(Qt.WA_DontShowOnScreen)
+        dlg.show()
+        pump()
+        self.addCleanup(lambda: (dlg.hide(), dlg.deleteLater()))
+        return dlg
+
+    def test_the_example_beside_each_column(self):
+        dlg = self.open(f"Symbol,Side,Qty,Date,Entry Price,Exit Price\n\"{PICTURE}\",Long,1,2026-11-10,25000,25010\n")
+        self.assertIs(dlg.stack.currentWidget(), dlg.map_page)
+        sample = dlg._samples["symbol"]
+        self.assertIn("audit-poc.png", sample.text())
+        self.assertEqual(sample.textFormat(), Qt.PlainText)
+        sample.resize(20, sample.height())   # too narrow: the whole text becomes the tooltip
+        sample._fit()
+        self.assertTrue(sample.toolTip())
+        self.assertEqual(pictures_shown(dlg), [])
+
+    def test_the_preview_its_account_and_its_rows(self):
+        dlg = self.open(f"Account,Symbol,Side,Qty,Date,Time,Entry Price,Exit Price\n"
+                        f"\"{PICTURE}\",\"{PICTURE}\",Long,1,2026-11-10,10:00,25000,25010\n"
+                        f"\"{PICTURE}\",MNQZ6,Long,one,2026-11-10,11:00,25000,25010\n")
+        dlg._mapping_done()
+        pump()
+        self.assertIs(dlg.stack.currentWidget(), dlg.preview_page)
+        label = dlg._account_widgets[0]
+        self.assertIn("audit-poc.png", label.full_text())
+        self.assertEqual(label.textFormat(), Qt.PlainText)
+        label.setMaximumWidth(20)
+        label.resize(20, label.height())
+        label._fit()
+        found = pictures_shown(dlg)
+        for r in range(dlg.rows.rowCount()):
+            for c in range(dlg.rows.columnCount()):
+                item = dlg.rows.item(r, c)
+                if item is not None and loads_a_picture(item.toolTip()):
+                    found.append(f"row {r} column {c} tooltip: {item.toolTip()}")
+        self.assertEqual(found, [])
+        symbol = dlg.rows.item(0, C_SYMBOL)
+        self.assertIn("audit-poc.png", symbol.toolTip().lower(), "the symbol's tooltip is still there")
+
+    def test_a_message_about_the_file(self):
+        with mock.patch.object(import_view.ti, "read_table", side_effect=ti.CsvError(f"Can't read {PICTURE}")):
+            import_view.run_import(None, self.db, "generic", str(self.work / "audit.csv"))
+        (_parent, _title, text), = self.boxes
+        self.assertIn("audit-poc.png", text)
+        self.assertFalse(loads_a_picture(text), text)
+
+    def test_an_archived_account_falls_back_to_the_one_in_use(self):
+        first = self.db.accounts()[0].id
+        archived = self.db.add_account("Was used for this file", 50_000)
+        in_use = self.db.add_account("In use now", 25_000)
+        self.db.set_sticky_account(in_use)
+        ti.remember_accounts(self.db, {"ACC-1": archived})
+        self.db.set_account_active(archived, False)
+        self.assertNotEqual(first, in_use)
+        dlg = self.open("Account,Symbol,Side,Qty,Date,Time,Entry Price,Exit Price\n"
+                        "ACC-1,MNQZ6,Long,1,2026-11-10,10:00,25000,25010\n")
+        dlg._mapping_done()
+        pump()
+        self.assertEqual(dlg._chosen_accounts(), {"ACC-1": in_use}, "not the first account in the list")
+
+    def test_a_remembered_account_still_wins(self):
+        other = self.db.add_account("Other", 25_000)
+        kept = self.db.add_account("Kept", 50_000)
+        self.db.set_sticky_account(other)
+        ti.remember_accounts(self.db, {"ACC-1": kept})
+        dlg = self.open("Account,Symbol,Side,Qty,Date,Time,Entry Price,Exit Price\n"
+                        "ACC-1,MNQZ6,Long,1,2026-11-10,10:00,25000,25010\n")
+        dlg._mapping_done()
+        pump()
+        self.assertEqual(dlg._chosen_accounts(), {"ACC-1": kept})
 
 
 class SharedLabels(unittest.TestCase):

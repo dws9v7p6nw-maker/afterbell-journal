@@ -716,8 +716,8 @@ class Wiring(unittest.TestCase):
         self.assertIn('"Import from Orders screenshot…", self.import_orders_shot', main)
         self.assertIn("self.review_fills(dialog.payload)", main)
         journal = (CODE / "journal_view.py").read_text(encoding="utf-8")
-        self.assertIn("self.import_btn.clicked.connect(lambda: self.importRequested.emit())", journal)
-        self.assertIn("self.journal.importRequested.connect(self.import_orders_shot)", main)
+        self.assertIn('addAction("Orders screenshot…",', journal)
+        self.assertIn("lambda: self.importRequested.emit(ORDERS_SHOT))", journal)
 
     def test_the_review_says_where_the_fills_came_from(self):
         view = (CODE / "fill_review_view.py").read_text(encoding="utf-8")

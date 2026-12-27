@@ -1,6 +1,6 @@
 """Design tokens, Qt stylesheet, app-wide widget polish and the app icon.
 
-The look matches the phone app ("direction A"):
+The Serif look:
   - True black. No raised cards: sections sit straight on the black under a faint hairline.
   - One typeface for everything, Source Serif 4, numbers included (even-width figures so columns line up).
   - P/L is the loudest thing on screen: a soft green / red tag. Green and red mean win / loss and nothing else.

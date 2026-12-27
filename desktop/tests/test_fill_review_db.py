@@ -19,7 +19,7 @@ import shutil
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -59,12 +59,14 @@ if not _inside(config.DATA_DIR, Path(tempfile.gettempdir())):
     raise RuntimeError(f"config.DATA_DIR is {config.DATA_DIR}, not a temporary folder: refusing to run")
 
 import fill_review as fs  # noqa: E402
+import trade_import as ti  # noqa: E402
 from db import Database, Trade  # noqa: E402
 
 READ_AT = "2026-12-03T05:00:00Z"          # 4:00 pm on Thu 3 Dec 2026 in Sydney (UTC+11)
 SYDNEY = {"kind": "offset", "minutes": 660, "shown": "UTC+11"}
 DAY = "2026-12-03"
 GOLD = "Micro Gold (COMEX)"                 # the journal's name for MGC (config.TV_SYMBOLS)
+SAMPLES = TESTS / "samples"
 
 
 def row(symbol, side, qty, price, time, order_id=None) -> dict:
@@ -154,7 +156,7 @@ class ImportedTrade(DbCase):
         self.assertAlreadyThere(self.imported(symbol="GOLD"))
 
     def test_without_the_order_numbers_it_would_not_be_recognised(self):
-        # what made the duplicates: by keys alone a "csv:" fill is never one of the screenshot import's own
+        # what made the duplicates: by keys alone a "csv:" fill is never one of the screenshot import' own
         tid = self.imported("02:00", day="2026-12-04", entry_at="2026-12-04 02:00:00", exit_at="2026-12-04 02:30:00")
         parsed = fs.parse_payload(message(ONE_TRADE))
         (p,) = fs.propose(fs.round_trips(parsed.fills), self.db.trades(), self.db.stored_fill_keys())
@@ -217,7 +219,119 @@ class ImportedTrade(DbCase):
         self.assertIs(fs.latest_position([p])[0], p)
 
 
-class WhatAFillDoes(DbCase):
+class RealTradovateFile(DbCase):
+    """tests/samples/tradovate_fills.csv imported for real, then the same orders read by the screenshot import."""
+    ACCOUNT = "DEMO-25K-01"
+
+    def test_every_trade_of_an_imported_file_is_already_in_the_journal(self):
+        pv = ti.preview(ti.read_table(SAMPLES / "tradovate_fills.csv"), "tradovate_fills", self.db, pc_offset=660)
+        saved = ti.save(self.db, pv.candidates, backup=False)
+        self.assertEqual(saved.failed, [])
+        mine = sorted(c.saved_id for c in pv.candidates if c.account == self.ACCOUNT and c.saved_id is not None)
+        self.assertGreaterEqual(len(mine), 6)
+        # What TradingView's Orders table shows for those trades: one row an order, the quantity filled in all and
+        # the average price, the time of its last execution. (A reversal's order sits on two trades.)
+        orders: dict[tuple, list] = {}
+        for tid in mine:
+            for r in self.db.trade_fills(tid):
+                self.assertTrue(r["fill_key"].startswith("csv:"))
+                self.assertTrue(r["order_id"])
+                orders.setdefault((r["order_id"], r["symbol"], r["side"]), []).append(r)
+        rows = []
+        for (order_id, symbol, side), parts in orders.items():
+            qty = sum(r["qty"] for r in parts)
+            price = sum(r["qty"] * r["price"] for r in parts) / qty
+            rows.append(row(symbol, side.title(), f"{qty:g}", repr(round(price, 6)),
+                            max(r["filled_at"] for r in parts), order_id))
+        before = self.fills()
+        proposals = review(self.db, rows, "2026-12-06T05:00:00Z")
+        self.assertEqual(len(proposals), len(mine))
+        self.assertEqual([p.status for p in proposals], [fs.IN_JOURNAL] * len(mine), [p.reasons for p in proposals])
+        self.assertEqual(sorted(p.trade_id for p in proposals), mine)
+        self.assertEqual(fs.latest_position(proposals), (None, ""))
+        self.assertEqual(fs.older_unmatched(proposals), [])
+        for p in proposals:
+            with self.subTest(position=fs.describe_position(p.trip)), self.assertRaises(ValueError):
+                fs.create(self.db, p.trip)
+        self.assertEqual(len(self.db.trades()), len(saved.trade_ids))
+        self.assertEqual(self.fills(), before)
+
+
+class FillsReportAndSync(DbCase):
+    """The same orders as Tradovate's Fills report lists them (execution by execution) and as TradingView's Orders
+    table does (one row an order): whichever comes first, the other one finds the trades already there."""
+    # (order, side, time, the executions: quantity and price)
+    WHOLE = [(1, "Buy", "12:00:00", [(2, 25600)]), (2, "Sell", "12:10:00", [(2, 25610)])]
+    IN_PIECES = [(1, "Buy", "12:00:00", [(1, 25600), (1, 25601)]), (2, "Sell", "12:10:00", [(1, 25610), (1, 25612)])]
+    REVERSING = [(1, "Buy", "12:00:00", [(1, 25600)]), (2, "Sell", "12:10:00", [(2, 25610)]),
+                 (3, "Buy", "12:20:00", [(2, 25605)]), (4, "Sell", "12:30:00", [(1, 25615)])]
+    REVERSING_IN_PIECES = [(1, "Buy", "12:00:00", [(1, 25600)]), (2, "Sell", "12:10:00", [(1, 25610), (1, 25610)]),
+                           (3, "Buy", "12:20:00", [(1, 25605), (1, 25605)]), (4, "Sell", "12:30:00", [(1, 25615)])]
+    PIECE_ACROSS = [(1, "Buy", "12:00:00", [(1, 25600)]), (2, "Sell", "12:10:00", [(2, 25610), (1, 25610)]),
+                    (3, "Buy", "12:20:00", [(1, 25605), (1, 25605)])]
+    CASES = {"whole orders": (WHOLE, 1), "orders filled in pieces": (IN_PIECES, 1), "reversing orders": (REVERSING, 3),
+             "reversing orders filled in pieces": (REVERSING_IN_PIECES, 3),
+             "a reversing order with one piece on both trades": (PIECE_ACROSS, 2)}
+    ACCOUNT = "DEMO-25K-01"
+
+    def orders_table(self, orders) -> list[dict]:
+        return [row("MNQZ2026", side, sum(q for q, _p in parts),
+                    repr(sum(q * p for q, p in parts) / sum(q for q, _p in parts)), at, 700000000000 + n)
+                for n, side, at, parts in orders]
+
+    def fills_report(self, orders, account_id=None) -> ti.Preview:
+        lines = ["_id,_orderId,_timestamp,_action,_qty,_price,_active,Account,Contract,Product"]
+        for n, side, at, parts in orders:
+            utc = datetime.fromisoformat(f"{DAY} {at}") - timedelta(hours=11)
+            lines += [f"{700000009000 + 10 * n + i},{700000000000 + n},{utc:%Y-%m-%d %H:%M:%S}.000Z,"
+                      f"{int(side == 'Sell')},{q},{p},true,{self.ACCOUNT},MNQZ6,MNQ" for i, (q, p) in enumerate(parts)]
+        return ti.preview(ti.read_table("\n".join(lines) + "\n", name="Fills.csv"), "tradovate_fills", self.db,
+                          pc_offset=660, account_ids={self.ACCOUNT: account_id} if account_id else None)
+
+    def test_imported_first_sync_finds_every_trade_and_adds_nothing(self):
+        for name, (orders, trades) in self.CASES.items():
+            with self.subTest(case=name):
+                self.setUp()          # a new journal
+                saved = ti.save(self.db, self.fills_report(orders).candidates, backup=False)
+                self.assertEqual((len(saved.trade_ids), saved.failed), (trades, []))
+                before = self.fills()
+                proposals = review(self.db, self.orders_table(orders))
+                self.assertEqual([(p.status, p.trade_id) for p in proposals],
+                                 [(fs.IN_JOURNAL, tid) for tid in saved.trade_ids])
+                for p in proposals:
+                    with self.assertRaises(ValueError):
+                        fs.create(self.db, p.trip)
+                    fs.apply(self.db, p.trade_id, p.trip, set())
+                self.assertEqual(self.fills(), before)
+                self.assertEqual(len(self.db.trades()), trades)
+
+    def test_synced_first_an_import_finds_every_trade_even_for_another_account(self):
+        for name, (orders, trades) in self.CASES.items():
+            with self.subTest(case=name):
+                self.setUp()          # a new journal
+                made = [fs.create(self.db, p.trip)[0] for p in review(self.db, self.orders_table(orders))]
+                self.assertEqual(len(made), trades)
+                found = self.fills_report(orders, account_id=2).candidates
+                self.assertEqual([(c.status, c.duplicate_of, c.include) for c in found],
+                                 [(ti.DUPLICATE, tid, False) for tid in made])
+
+    def test_the_part_of_a_reversal_not_in_the_journal_is_still_new(self):
+        # only the first trade is there: the order it was closed by also opened the second, which nothing holds
+        for name in ("reversing orders", "reversing orders filled in pieces"):
+            orders = self.CASES[name][0]
+            with self.subTest(case=name, first="import"):
+                self.setUp()          # a new journal
+                (tid,) = ti.save(self.db, self.fills_report(orders).candidates[:1], backup=False).trade_ids
+                proposals = review(self.db, self.orders_table(orders))
+                self.assertEqual([p.linked for p in proposals], [tid, None, None])
+            with self.subTest(case=name, first="sync"):
+                self.setUp()          # a new journal
+                first, *_rest = review(self.db, self.orders_table(orders))
+                tid, _notes = fs.create(self.db, first.trip)
+                found = self.fills_report(orders, account_id=2).candidates
+                self.assertEqual([(c.status, c.duplicate_of) for c in found],
+                                 [(ti.DUPLICATE, tid), (ti.NEW, None), (ti.NEW, None)])
+
     def test_what_a_fill_does_is_only_known_when_the_first_fill_is(self):
         tid = self.db.save_trade(Trade(trade_date=DAY, trade_time="10:00", symbol=GOLD))
         self.db.add_trade_fills(tid, [csv_fill("csv:x:1", "buy", 1, 4100, f"{DAY} 10:00:00", ""),
@@ -314,6 +428,24 @@ class PerformanceReport(DbCase):
         self.assertEqual((p.status, p.linked), (fs.CONFIRM, None))
         self.assertIn(tid, p.candidates)
         fs.apply(self.db, tid, p.trip, set())
+
+    def test_picking_the_imported_trade_keeps_its_fills_once_and_it_is_recognised_from_then_on(self):
+        pv = ti.preview(ti.read_table(SAMPLES / "tradovate_performance.csv"), "tradovate_performance", self.db,
+                        pc_offset=660)
+        first = next(c for c in pv.candidates if c.entry_price == 25600.0)
+        saved = ti.save(self.db, [first], backup=False)
+        (tid,) = saved.trade_ids
+        self.assertEqual(saved.failed, [])
+        before = self.fills()
+        self.assertEqual([f[6] for f in before], ["", ""])
+        rows = [row("MNQZ2026", "Buy", 2, 25600, "2026-12-01 01:35:10", 700000000100),
+                row("MNQZ2026", "Sell", 2, 25630.5, "2026-12-01 01:52:40", 700000000121)]
+        self.picked(rows, tid)
+        after = self.fills()
+        self.assertEqual([f[:6] for f in after], [f[:6] for f in before])       # the file's own rows, nothing beside them
+        self.assertEqual([f[6] for f in after], ["700000000100", "700000000121"])
+        (again,) = review(self.db, rows, "2026-12-02T05:00:00Z")
+        self.assertEqual((again.status, again.trade_id), (fs.IN_JOURNAL, tid))
 
     def from_file(self, fills) -> int:
         tid = self.db.save_trade(Trade(trade_date=DAY, trade_time="10:00", symbol=GOLD))

@@ -1,11 +1,13 @@
-"""The one flat-to-flat walk (positions.py): the same fills are always the same trades, and the ways a trade is really managed (targets replaced, stops split or merged, scaling in and out, reversing)
+"""The one flat-to-flat walk (positions.py): the same fills are the same trades through the screenshot import and through every CSV
+format, and the ways a trade is really managed (targets replaced, stops split or merged, scaling in and out, reversing)
 each stay one trade.
 
 Run (from anywhere):
     python -I -B -X utf8 -m unittest discover -s tests -p "test_positions.py" -v
 
 Nothing here opens the live journal: RECAP_JOURNAL_DIR points at a temporary folder before any app module is imported.
-Every order below is made up. The expected trades are hand arithmetic, not what the code returns today.
+Every order below is made up. The expected trades are hand arithmetic, not what the code returns today. The CSV files
+use the header rows of tests/samples, with only the columns filled in that the import reads.
 """
 from __future__ import annotations
 
@@ -15,7 +17,7 @@ import shutil
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parents[1]
@@ -31,6 +33,7 @@ for _p in (str(TESTS), str(CODE)):
         sys.path.insert(0, _p)
 
 import config  # noqa: E402
+import home_zone  # noqa: E402
 import trader  # noqa: E402, F401
 
 assert Path(config.DATA_DIR).resolve().is_relative_to(Path(tempfile.gettempdir()).resolve()), \
@@ -38,10 +41,12 @@ assert Path(config.DATA_DIR).resolve().is_relative_to(Path(tempfile.gettempdir()
 
 import fill_review as fs  # noqa: E402
 import positions  # noqa: E402
+import trade_import as ti  # noqa: E402
+from make_samples import PC_OFFSET, fifo_pairs  # noqa: E402
 
 BUY, SELL = "buy", "sell"
 FILLED, CANCELLED = "Filled", "Cancelled"
-DAY = "2026-12-03"
+ACCOUNT, DAY = "MADE-UP-01", "2026-12-03"
 
 
 def o(number: int, side: str, kind: str, qty: int, price: float, time: str, status: str = FILLED) -> tuple:
@@ -111,8 +116,36 @@ CASES = {
 
 # ---- the same orders, as each source writes them ---------------------------------------------------------------
 
+def header(sample: str) -> list[str]:
+    return (TESTS / "samples" / sample).read_text(encoding="utf-8-sig").splitlines()[0].split(",")
+
+
+def grouped(fmt: str, columns: list[str], rows: list[dict], delimiter: str = ",", **how) -> list[ti.Candidate]:
+    lines = [delimiter.join(columns)]
+    for row in rows:
+        assert set(row) <= set(columns), set(row) - set(columns)
+        lines.append(delimiter.join(str(row.get(name, "")) for name in columns))
+    table = ti.read_table("\n".join(lines) + "\n")
+    if fmt != "generic":
+        assert ti.detect_format(table) == fmt
+    parsed = ti.parse(table, fmt, pc_offset=PC_OFFSET, **how)
+    assert not parsed.problems, parsed.problems
+    return ti.build(parsed)
+
+
 def filled(orders: list[tuple]) -> list[tuple]:
     return [x for x in orders if x[-1] == FILLED]
+
+
+def in_pairs(orders: list[tuple]) -> list[tuple]:
+    """(quantity, entry order, exit order) the way a paired report lists them."""
+    done = filled(orders)
+    fills = [("", ACCOUNT, "MGCZ6", side, qty, price, at) for _n, side, _kind, qty, price, at, _status in done]
+    return [(qty, done[a], done[b]) for _account, _contract, qty, a, b in fifo_pairs(fills)]
+
+
+def clock(at: datetime) -> str:
+    return f"{at:%m/%d/%Y %H:%M:%S}"
 
 
 def read_fills(orders: list[tuple]) -> list[fs.RoundTrip]:
@@ -133,35 +166,111 @@ def read_fills(orders: list[tuple]) -> list[fs.RoundTrip]:
     return fs.round_trips(parsed.fills, parsed.orders)
 
 
+def tradovate_fills(orders: list[tuple]) -> list[ti.Candidate]:
+    return grouped("tradovate_fills", header("tradovate_fills.csv"), [
+        {"Fill ID": number + 5000, "Order ID": number, "Account": ACCOUNT, "B/S": side.title(), "Quantity": qty,
+         "_price": price, "Contract": "MGCZ6", "_active": "true",
+         "_timestamp": f"{at - timedelta(hours=11):%Y-%m-%d %H:%M:%S}.000Z"}
+        for number, side, _kind, qty, price, at, _status in filled(orders)])
+
+
+def tradovate_orders(orders: list[tuple]) -> list[ti.Candidate]:
+    types = {"Stop Loss": "Stop", "Take Profit": "Limit"}
+    return grouped("tradovate_orders", header("tradovate_orders.csv"), [
+        {"Order ID": number, "Account": ACCOUNT, "B/S": side.title(), "Quantity": qty, "Contract": "MGCZ6",
+         "Type": types.get(kind, kind), "Status": "Canceled" if status == CANCELLED else status, "Timestamp": clock(at),
+         **({"avgPrice": price, "filledQty": qty, "Fill Time": clock(at)} if status == FILLED else {})}
+        for number, side, kind, qty, price, at, status in orders])
+
+
+def _bought_and_sold(entry: tuple, exit_: tuple) -> tuple[tuple, tuple]:
+    return (entry, exit_) if entry[1] == BUY else (exit_, entry)
+
+
+def tradovate_performance(orders: list[tuple]) -> list[ti.Candidate]:
+    return grouped("tradovate_performance", header("tradovate_performance.csv"), [
+        {"symbol": "MGCZ6", "qty": qty, "buyFillId": b[0], "sellFillId": s[0], "buyPrice": b[4], "sellPrice": s[4],
+         "boughtTimestamp": clock(b[5]), "soldTimestamp": clock(s[5])}
+        for qty, *both in in_pairs(orders) for b, s in (_bought_and_sold(*both),)])
+
+
+def tradovate_positions(orders: list[tuple]) -> list[ti.Candidate]:
+    return grouped("tradovate_positions", header("tradovate_position_history.csv"), [
+        {"Contract": "MGCZ6", "Account": ACCOUNT, "Paired Qty": qty, "Buy Fill ID": b[0], "Sell Fill ID": s[0],
+         "Buy Price": b[4], "Sell Price": s[4], "Bought Timestamp": clock(b[5]), "Sold Timestamp": clock(s[5])}
+        for qty, *both in in_pairs(orders) for b, s in (_bought_and_sold(*both),)])
+
+
+def deepcharts(orders: list[tuple]) -> list[ti.Candidate]:
+    return grouped("deepcharts", header("deepcharts.csv")[0].split(";"), [
+        {"Symbol": "MGC", "Quantity": qty if a[1] == BUY else -qty, "Entry DT": a[5], "Entry Price": a[4],
+         "Exit DT": b[5], "Exit Price": b[4]}
+        for qty, a, b in in_pairs(orders)], ";", zone=ti.Zone(home_zone.name()))
+
+
+def generic_fills(orders: list[tuple]) -> list[ti.Candidate]:
+    names = dict(symbol="Contract", date="When", side="Side", qty="Size", price="Price", order_id="Number")
+    return grouped("generic", list(names.values()), [
+        {"Contract": "MGCZ6", "When": at, "Side": side, "Size": qty, "Price": price, "Number": number}
+        for number, side, _kind, qty, price, at, _status in filled(orders)],
+        mapping={"kind": ti.KIND_FILLS, "cols": names, "zone": home_zone.name()})
+
+
+def generic_trades(orders: list[tuple]) -> list[ti.Candidate]:
+    names = dict(symbol="Contract", date="In", side="Side", qty="Size", entry_price="Paid", exit_date="Out",
+                 exit_price="Got")
+    return grouped("generic", list(names.values()), [
+        {"Contract": "MGCZ6", "In": a[5], "Side": a[1], "Size": qty, "Paid": a[4], "Out": b[5], "Got": b[4]}
+        for qty, a, b in in_pairs(orders)],
+        mapping={"kind": ti.KIND_TRADES, "cols": names, "zone": home_zone.name()})
+
+
+ROUTES = (read_fills, tradovate_fills, tradovate_orders, tradovate_performance, tradovate_positions, deepcharts,
+          generic_fills, generic_trades)
+
+
 def shape(p: positions.Position) -> tuple:
     return p.direction, p.contracts, p.traded, p.entry_price, p.exit_price, p.entry_at, p.exit_at
 
 
-class TheSameOrdersAreTheSameTrades(unittest.TestCase):
+class SameTradesWhicheverWay(unittest.TestCase):
     maxDiff = None
 
-    def test_each_way_of_managing_a_trade(self):
+    def test_each_way_of_managing_a_trade_through_every_route(self):
+        for name, (orders, trades) in CASES.items():
+            for route in ROUTES:
+                with self.subTest(case=name, route=route.__name__):
+                    found = route(orders)
+                    self.assertEqual([shape(p) for p in found], trades)
+                    self.assertTrue(all(p.complete and p.root == "MGC" for p in found))
+
+    def test_a_whole_day_of_them_through_every_route(self):
+        orders = [x for of_case, _trades in CASES.values() for x in of_case]
+        trades = [t for _orders, of_case in CASES.values() for t in of_case]
+        for route in ROUTES:
+            with self.subTest(route=route.__name__):
+                self.assertEqual([shape(p) for p in route(orders)], trades)
+
+    def test_the_screenshot_import_has_no_doubt_about_any_of_them(self):
         for name, (orders, trades) in CASES.items():
             with self.subTest(case=name):
-                found = read_fills(orders)
-                self.assertEqual([shape(p) for p in found], trades)
-                self.assertTrue(all(p.complete and p.root == "MGC" for p in found))
-                self.assertEqual([(p.doubts, p.cautions) for p in found], [([], [])] * len(trades))
-
-    def test_a_whole_day_of_them(self):
-        orders = [x for of_case, _trades in CASES.values() for x in of_case]
-        self.assertEqual([shape(p) for p in read_fills(orders)], [t for _orders, of_case in CASES.values() for t in of_case])
+                self.assertEqual([(t.doubts, t.cautions) for t in read_fills(orders)], [([], [])] * len(trades))
 
     def test_a_trade_still_open_is_the_same_one_too(self):
-        (p,) = read_fills(CASES["scaled in, part out, in again, all out"][0][:4])
-        self.assertEqual((p.direction, p.contracts, p.traded, p.entry_price, p.complete), ("long", 2, 3, 4100, False))
-        self.assertEqual([f.price for f in p.exits], [4106])
+        # only these list a fill whose trade hasn't closed: a paired report has no row for it
+        orders = CASES["scaled in, part out, in again, all out"][0][:4]
+        for route in (read_fills, tradovate_fills, tradovate_orders, generic_fills):
+            with self.subTest(route=route.__name__):
+                (p,) = route(orders)
+                self.assertEqual((p.direction, p.contracts, p.traded, p.entry_price, p.complete),
+                                 ("long", 2, 3, 4100, False))
+                self.assertEqual([f.price for f in p.exits], [4106])
 
 
 # ---- the walk itself -------------------------------------------------------------------------------------------
 
-def fill(key: str, side: str, qty: float, price: float = 4100.0) -> fs.Fill:
-    return fs.Fill("MGCZ6", "MGC", side, qty, price, datetime(2026, 12, 3, 9), "", "", key)
+def fill(key: str, side: str, qty: float, price: float = 4100.0, **more) -> ti.Fill:
+    return ti.Fill("MGCZ6", "MGC", side, qty, price, datetime(2026, 12, 3, 9), key, **more)
 
 
 class Walk(unittest.TestCase):
@@ -186,7 +295,7 @@ class Walk(unittest.TestCase):
     def test_fractions_that_do_not_quite_add_up_are_flat(self):
         # 0.7 + 0.1 is 0.7999999999999999 to a computer, so a sell of 0.8 leaves a trace of itself
         fills = [fill("a", BUY, 0.7), fill("b", BUY, 0.1), fill("c", SELL, 0.8)]
-        for noise, key in ((positions.EPS, "c"), (0.0, "c/close")):   # (0.0: as fills are saved)
+        for noise, key in ((positions.EPS, "c"), (0.0, "c/close")):   # a CSV import; the screenshot import, as it always saved it
             with self.subTest(noise=noise):
                 (p,) = positions.walk(fills, noise=noise)
                 self.assertEqual((p.complete, p.exits[0].key), (True, key))

@@ -1,0 +1,138 @@
+//@version=6
+// Journal Trade Overlay
+// Draws one journal trade on the chart: entry, stop (red) and take-profit (green) lines, an optional
+// partial line, and shaded risk / reward boxes like TradingView's position tool. Everything starts at the
+// entry candle and stops "Box length (bars)" bars later (15 by default - see the settings): the boxes, the
+// entry / stop / take-profit / partial lines and their labels all end at the same bar. Each line is labelled
+// with its price and its R multiple. Nothing runs across the rest of the chart.
+//
+// You type the trade's numbers into the script's settings (Inputs), as they are in Recap Journal. This script only
+// draws its own lines, boxes and labels - it never touches any other drawing on your chart, and it reads no orders.
+indicator("Journal Trade Overlay", overlay = true, max_lines_count = 50, max_boxes_count = 20, max_labels_count = 50)
+
+// ---------- inputs ----------
+G_TRADE = "Trade"
+entryTimeStr = input.string("", "Entry time (YYYY-MM-DD HH:MM)", group = G_TRADE,
+     tooltip = "The trade's entry time as written in the journal. It is read in the time zone below, so the overlay lands on the right candle whatever time zone your chart shows.")
+tzName       = input.string("UTC", "Time zone of the entry time", group = G_TRADE,
+     tooltip = "Your journal's time zone, as an IANA name, e.g. America/New_York, Europe/London, Australia/Sydney.")
+entryPrice   = input.float(0.0, "Entry price", group = G_TRADE, step = 0.01)
+stopPrice    = input.float(0.0, "Stop loss", group = G_TRADE, step = 0.01)
+tpPrice      = input.float(0.0, "Take profit", group = G_TRADE, step = 0.01)
+partialPrice = input.float(0.0, "Partial (optional, 0 = none)", group = G_TRADE, step = 0.01)
+dirStr       = input.string("Long", "Direction", options = ["Long", "Short"], group = G_TRADE)
+clearTrade   = input.bool(false, "Clear trade", group = G_TRADE,
+     tooltip = "Tick this to remove the trade from the chart (boxes, lines, labels and notice). Untick it to show the trade again; the values above are kept.")
+
+G_LOOK = "Look"
+colEntry   = input.color(#787b86, "Entry colour", group = G_LOOK)
+colStop    = input.color(#f23645, "Stop colour", group = G_LOOK)
+colTp      = input.color(#089981, "Target colour", group = G_LOOK)
+colPartial = input.color(#ff9800, "Partial colour", group = G_LOOK)
+boxAlpha   = input.int(85, "Box transparency", minval = 0, maxval = 100, group = G_LOOK)
+boxBars    = input.int(15, "Box length (bars)", minval = 1, maxval = 500, group = G_LOOK,
+     tooltip = "How many bars the shaded boxes, the entry / stop / take-profit / partial lines and their labels last, counting from the entry candle.")
+
+// ---------- helpers ----------
+// "2026-03-10 08:00" in a time zone -> a timestamp, or na if it can't be read.
+parseTs(string s, string tz) =>
+    int result = na
+    if str.length(s) >= 16
+        y  = str.tonumber(str.substring(s, 0, 4))
+        mo = str.tonumber(str.substring(s, 5, 7))
+        d  = str.tonumber(str.substring(s, 8, 10))
+        h  = str.tonumber(str.substring(s, 11, 13))
+        mi = str.tonumber(str.substring(s, 14, 16))
+        if not na(y) and not na(mo) and not na(d) and not na(h) and not na(mi)
+            result := timestamp(tz, int(y), int(mo), int(d), int(h), int(mi), 0)
+    result
+
+// ---------- the trade ----------
+entryTs   = parseTs(entryTimeStr, tzName)
+isLong    = dirStr == "Long"
+anyInput  = entryTimeStr != "" or entryPrice > 0 or stopPrice > 0 or tpPrice > 0
+haveRisk  = entryPrice > 0 and stopPrice > 0 and tpPrice > 0 and not na(entryTs)
+sidesOk   = isLong ? (stopPrice < entryPrice and tpPrice > entryPrice) : (stopPrice > entryPrice and tpPrice < entryPrice)
+ready     = haveRisk and sidesOk
+riskPts   = entryPrice - stopPrice
+
+// R multiple of any price: how many "risks" it is from the entry (the same formula for longs and shorts)
+rOf(float price) => riskPts != 0 ? (price - entryPrice) / riskPts : na
+rText(float r) => (r >= 0 ? "+" : "") + str.tostring(r, "0.00") + "R"
+priceText(float p) => str.tostring(p, format.mintick)
+
+// The candle the trade was entered on: the first candle that closes after the entry time. If the entry is
+// older than the oldest candle loaded on the chart we don't guess - the note below says so.
+var int entryOpen = na
+var int entryIdx  = na
+var int boxEnd    = na   // the time the boxes stop: the open of the bar `boxBars` after the entry candle
+if na(entryOpen) and not na(entryTs) and time_close > entryTs and (time <= entryTs or bar_index > 0)
+    entryOpen := time
+    entryIdx  := bar_index
+if not na(entryIdx) and na(boxEnd) and bar_index >= entryIdx + boxBars
+    boxEnd := time
+
+// ---------- drawing (only on the last bar; it redraws itself if the inputs change) ----------
+var array<line>  lines  = array.new<line>()
+var array<box>   boxes  = array.new<box>()
+var array<label> labels = array.new<label>()
+var table        note   = na
+
+// Everything is placed by bar time (not bar number) so a trade far back in history still draws. Lines and
+// boxes run from the entry candle to the same end bar; each label sits at that end bar, just inside it.
+// Nothing extends to the right, and the script has no plot() or hline(), so it adds nothing to the price scale.
+addLine(float price, int x2, color c, string style, int w) =>
+    array.push(lines, line.new(entryOpen, price, x2, price, xloc = xloc.bar_time, color = c, style = style, width = w))
+
+addLabel(float price, int x, string txt, color c) =>
+    array.push(labels, label.new(x, price, txt, xloc = xloc.bar_time, style = label.style_label_right, color = c, textcolor = color.white, size = size.small))
+
+if barstate.islast
+    for l in lines
+        line.delete(l)
+    array.clear(lines)
+    for b in boxes
+        box.delete(b)
+    array.clear(boxes)
+    for lb in labels
+        label.delete(lb)
+    array.clear(labels)
+    if not na(note)
+        table.delete(note)
+        note := na
+
+    string msg = ""
+    if clearTrade
+        msg := ""
+    else if not anyInput
+        msg := "Journal Trade Overlay: no trade set. Open this indicator's settings and fill in the trade."
+    else if not haveRisk
+        msg := "Journal Trade Overlay: needs an entry time, entry price, stop loss and take profit."
+    else if not sidesOk
+        msg := "Journal Trade Overlay: stop loss and take profit must be on opposite sides of the entry (" + (isLong ? "long" : "short") + ")."
+    else if na(entryOpen)
+        msg := "Journal Trade Overlay: the entry time is outside the loaded history. Scroll back, or use Go to... the trade's date."
+
+    if ready and not na(entryOpen) and not clearTrade
+        // shaded risk / reward boxes: from the entry candle for `boxBars` bars (if that is still in the future,
+        // the end is worked out from the length of the latest bar)
+        boxRight = na(boxEnd) ? time + (entryIdx + boxBars - bar_index) * (time_close - time) : boxEnd
+        array.push(boxes, box.new(entryOpen, tpPrice, boxRight, entryPrice, xloc = xloc.bar_time, border_color = na, bgcolor = color.new(colTp, boxAlpha)))
+        array.push(boxes, box.new(entryOpen, entryPrice, boxRight, stopPrice, xloc = xloc.bar_time, border_color = na, bgcolor = color.new(colStop, boxAlpha)))
+        // lines: entry candle -> the same end bar as the boxes
+        addLine(entryPrice, boxRight, colEntry, line.style_solid, 1)
+        addLine(stopPrice, boxRight, colStop, line.style_solid, 2)
+        addLine(tpPrice, boxRight, colTp, line.style_solid, 2)
+        // labels: price and R multiple, at the end of the boxes
+        addLabel(entryPrice, boxRight, "Entry " + priceText(entryPrice) + " | " + (isLong ? "LONG" : "SHORT"), colEntry)
+        addLabel(stopPrice, boxRight, "SL " + priceText(stopPrice) + "  " + rText(rOf(stopPrice)), colStop)
+        addLabel(tpPrice, boxRight, "TP " + priceText(tpPrice) + "  " + rText(rOf(tpPrice)), colTp)
+        // optional partial: only if it sits between the entry and the take profit
+        partialOk = partialPrice > 0 and (isLong ? (partialPrice > entryPrice and partialPrice < tpPrice) : (partialPrice < entryPrice and partialPrice > tpPrice))
+        if partialOk
+            addLine(partialPrice, boxRight, colPartial, line.style_dashed, 1)
+            addLabel(partialPrice, boxRight, "Partial " + priceText(partialPrice) + "  " + rText(rOf(partialPrice)), colPartial)
+
+    if msg != ""
+        note := table.new(position.top_right, 1, 1, bgcolor = color.new(color.orange, 80), border_width = 0)
+        table.cell(note, 0, 0, msg, text_color = color.white, text_size = size.small)

@@ -1,5 +1,5 @@
 {
-  "about": "Cell texts and what both sides must make of them: rows.js (number / quantity / side) in the extension and fill_sync.py (parse_number / parse_quantity / parse_side) in the journal. null = not readable.",
+  "about": "Cell texts and what fill_review.py must make of them (parse_number / parse_quantity / parse_side). null = not readable.",
   "numbers": [
     ["4100.5", 4100.5],
     ["2", 2],

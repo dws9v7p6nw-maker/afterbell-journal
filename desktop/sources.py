@@ -1,5 +1,5 @@
 """Source tags: where a trade came from. "Screenshot" = its fills were read from an Orders screenshot. "Imported" = it came
-from a CSV file, which earlier versions could read: nothing makes such trades any more, but a journal may hold some. The
+from a CSV file (trade_import.py). The
 journal sets the tags itself from the trade's fills; the editor shows them locked, so they can't be switched on or off by
 hand. Both live in the tag category "Source" and are remembered by id, so renaming one in Tags > Manage tags keeps
 working."""
@@ -45,7 +45,7 @@ def shot_tag_id(db, create: bool = False) -> int | None:
 
 
 def import_tag_id(db, create: bool = False) -> int | None:
-    """The id of the "Imported" tag, for the trades an earlier version read from a CSV file."""
+    """The id of the "Imported" tag, created by the first import."""
     return source_tag_id(db, IMPORTED_NAME, IMPORTED_SETTING, create)
 
 
