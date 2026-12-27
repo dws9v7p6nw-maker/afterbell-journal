@@ -48,7 +48,7 @@ If Windows says **Windows protected your PC**: the app isn't signed with a paid 
 publisher. Click **More info**, then **Run anyway**. On a PC with **Smart App Control** on, Windows may block it with no
 way around it. Don't switch Smart App Control off for it.
 
-The download is this code, version 1.1.0, with one setting changed: it looks for newer versions on the website. To run the code
+The download is this code, version 1.2.0, with one setting changed: it looks for newer versions on the website. To run the code
 as it is here, [run it from source](#run-it-from-source).
 
 ## Log a trade from a screenshot, step by step
