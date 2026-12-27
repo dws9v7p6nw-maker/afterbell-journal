@@ -1,0 +1,6 @@
+# Private files never belong in the project
+.env
+# Rebuilt by "Recap Journal.bat" on first run
+.venv/
+__pycache__/
+*.pyc

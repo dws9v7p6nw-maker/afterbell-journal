@@ -1,0 +1,27 @@
+# Secrets never belong in here; these lines catch a copy made by mistake
+*.pem
+*.key
+*.pfx
+*.p12
+.env
+.env.*
+secrets/
+*.log
+
+# Rebuilt or downloaded
+node_modules/
+dist/
+release/
+.vercel/
+.venv/
+__pycache__/
+*.pyc
+
+# Anyone's own journal
+*.db
+*.db-wal
+*.db-shm
+*.recapbackup
+*.sqlite
+*.sqlite3
+screenshots/

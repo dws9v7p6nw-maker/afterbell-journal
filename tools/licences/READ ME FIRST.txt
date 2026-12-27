@@ -1,0 +1,16 @@
+Recap Journal uses the parts below. Thank you to the people who make them.
+
+Qt and PySide6 (Qt for Python)
+  Copyright The Qt Company Ltd and other contributors. Used under the GNU Lesser General Public License, version 3: see
+  LGPL-3.0.txt and GPL-3.0.txt. They are unchanged, and are the files in the PySide6 and shiboken6 folders of the installed
+  app: you may replace them with your own build. Their source code: https://download.qt.io/official_releases/
+  Qt itself contains parts by others: https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+Python
+  Copyright Python Software Foundation. See Python.txt, which also covers OpenSSL, SQLite, libffi and Python's other parts.
+
+NumPy and tzdata
+  Each has its own licence in the folder of the installed app that has its name and ends in "dist-info".
+
+Source Serif
+  Copyright Adobe. See fonts/LICENSE.md in the app's folder.

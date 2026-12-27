@@ -1,0 +1,90 @@
+/* The colours, lettering and corners of each look. A look set on any element applies inside it: that is how Settings shows them.
+   First the Current look, then what the looks with cards share, then each look's own colours. */
+:root, [data-look] {
+  --bg: #000; --press: #131313; --fill: #222222; --fill-2: #2e2e2e; --sep: #2e2e2e; --text: #dbdbdb; --text-2: #b8b8b8; --muted: #8c8c8c; --faint: #808080; --win: #22ab94; --loss: #f23645;
+  --win-tint: #011713; --loss-tint: #24080a; --inv: #dbdbdb; --inv-text: #000; --primary-bg: var(--inv); --primary-ink: var(--inv-text); --btn-bg: var(--fill); --btn-line: transparent;
+  --chip-bg: var(--fill); --chip-line: transparent; --chip-ink: currentColor; --chip-on-bg: var(--inv); --chip-on-line: var(--inv); --chip-on-ink: var(--inv-text); --chip-on-w: 600;
+  --chip-win-bg: var(--inv); --chip-win-line: var(--inv); --chip-win-ink: var(--inv-text); --chip-loss-bg: var(--inv); --chip-loss-line: var(--inv); --chip-loss-ink: var(--inv-text);
+  --tabs-bg: var(--bg); --tab-on: var(--text); --tbtn-ink: currentColor; --tbtn-quiet: var(--muted); --strong-bg: transparent; --strong-ink: currentColor; --strong-h: 44px; --strong-pad: 0 10px;
+  --strong-m: 0; --strong-size: var(--body); --ibtn-bg: transparent; --ibtn-line: transparent; --ibtn-ink: currentColor; --ibtn-icon: 22px; --add-bg: transparent; --add-ink: currentColor;
+  --star-on: var(--text); --star-half: var(--muted); --star-off: #636363; --flag-ink: var(--muted); --flag-order: 0;
+  --bw: 0px; --line-w: .5px; --card-bg: transparent; --card-line: transparent; --card-r: 0px; --card-shadow: none; --card-clip: visible;
+  --card-m: 0; --card-mx: 0px; --group-top: .5px solid var(--sep); --list-top-w: 0px; --after-empty-top: 0px; --gh-m: 0; --gh-pad: 18px var(--gut) 6px; --gh-empty-pad: 14px var(--gut) 6px;
+  --gh-empty-line: .5px; --dh-pad: 18px var(--gut) 6px; --tuck: 0px; --join-pad-b: 0px; --block-line: .5px; --row-px: var(--gut); --row-py: 9px; --line-inset: var(--gut); --cal-pad: 6px 10px 0;
+  --group-first: 16px; --group-gap: 14px; --cards-top: 14px; --gf-px: var(--gut); --empty-m: 0; --empty-pad: 56px 32px; --empty-line: transparent;
+  --sans: "Source Serif 4", Georgia, "Times New Roman", serif; --body: 17.5px; --sub: 15px; --foot: 13.5px; --title: 33px; --title-w: 700; --title-track: -.3px;
+  --title-dim: var(--faint); --lt-m: 2px var(--gut) 0; --head-size: var(--foot); --head-w: 400; --head-track: normal; --head-case: none; --dp-size: 1em; --dp-w: 400; --dp-track: normal;
+  --dp-win: currentColor; --dp-loss: currentColor; --sum-gap: 2px 14px; --sum-m: 6px var(--gut) 10px; --sum-size: 15.5px; --sum-b-size: 22.5px; --t-size: 1em; --s-size: var(--sub); --t-time: none;
+  --s-time: inline; --row-stars: none; --v-min: 86px; --v-pad: 3px 7px; --v-bg: var(--fill); --v-win-bg: var(--win-tint); --v-loss-bg: var(--loss-tint); --v-size: 15.5px;
+  --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px); --gut: 16px;
+  --r: 6px; --ease: cubic-bezier(.32, .72, 0, 1); color-scheme: dark;
+  --warn: #d0a24e; --warn-tint: #211a0d; --head: var(--sans); --panel: transparent; --panel-line: var(--sep); --panel-side: 0px; --panel-r: 0px;
+  --field: var(--fill); --field-line: transparent; --field-side: 1px; --tab-line: var(--text); --month-bg: var(--inv); --month-ink: var(--inv-text); --caps: none; --track: 0;
+}
+:root[data-mode="light"]:not([data-look]), [data-look="current"][data-mode="light"] {
+  --bg: #fff; --press: #ececec; --fill: #f2f2f2; --fill-2: #e3e3e3; --sep: #d9d9d9; --text: #000; --text-2: #3c3c3c; --muted: #666666; --faint: #696969; --win: #067765; --loss: #c22b37;
+  --win-tint: #e1f3f0; --loss-tint: #feebec; --inv: #000; --inv-text: #fff; --star-off: #8c8c8c;
+  color-scheme: light;
+  --warn: #8a5a00; --warn-tint: #f7efdc;
+}
+@media (prefers-color-scheme: light) and (max-width: 999px) {
+  :root:not([data-mode]):not([data-look]) {
+  --bg: #fff; --press: #ececec; --fill: #f2f2f2; --fill-2: #e3e3e3; --sep: #d9d9d9; --text: #000; --text-2: #3c3c3c; --muted: #666666; --faint: #696969; --win: #067765; --loss: #c22b37;
+  --win-tint: #e1f3f0; --loss-tint: #feebec; --inv: #000; --inv-text: #fff; --star-off: #8c8c8c;
+  color-scheme: light;
+    --warn: #8a5a00; --warn-tint: #f7efdc;
+  }
+}
+
+/* looks with a card for each group */
+[data-look="original"], [data-look="classic"], [data-look="terminal"], [data-look="ledger"] {
+  --bg: #000; --press: #191919; --fill: #222222; --fill-2: #2e2e2e; --sep: #2e2e2e; --text: #dbdbdb; --text-2: #b8b8b8; --muted: #8c8c8c; --faint: #868686; --win: #22ab94; --loss: #f5505d;
+  --win-tint: #112724; --loss-tint: #24080a; --accent: #dbdbdb; --inv: var(--accent); --inv-text: #000; --primary-bg: var(--accent); --primary-ink: var(--inv-text); --btn-line: var(--sep);
+  --chip-line: var(--sep); --chip-ink: var(--text-2); --chip-on-bg: var(--accent); --chip-on-line: var(--accent); --chip-on-ink: var(--inv-text); --chip-on-w: 400; --chip-win-bg: var(--win-tint);
+  --chip-win-line: var(--win); --chip-win-ink: var(--text); --chip-loss-bg: var(--loss-tint); --chip-loss-line: var(--loss); --chip-loss-ink: var(--text); --tabs-bg: #131313; --tab-on: var(--text);
+  --tbtn-ink: var(--text); --tbtn-quiet: var(--text-2); --strong-bg: var(--accent); --strong-ink: var(--inv-text); --strong-h: 32px; --strong-pad: 0 14px; --strong-m: 0 6px 0 0; --strong-size: 15px;
+  --ibtn-bg: var(--fill); --ibtn-line: var(--sep); --ibtn-ink: var(--text-2); --ibtn-icon: 20px; --add-bg: var(--accent); --add-ink: var(--inv-text); --star-on: #c8a056; --star-half: #8a7240;
+  --flag-ink: #c8a056; --flag-order: -1; --bw: 1px; --line-w: 1px; --card-bg: #131313; --card-line: var(--sep); --card-r: 8px;
+  --card-shadow: 0 1px 1px rgba(0, 0, 0, .3), 0 8px 14px -6px rgba(0, 0, 0, .5); --card-clip: hidden; --card-m: 12px 12px 0; --card-mx: 12px; --group-top: 1px solid var(--sep); --list-top-w: 1px;
+  --after-empty-top: 1px; --gh-m: 12px 12px 0; --gh-pad: 12px 14px 9px; --gh-empty-pad: 0; --gh-empty-line: 0px; --dh-pad: 12px 14px 9px; --tuck: -1px; --join-pad-b: 12px; --block-line: 0px;
+  --row-px: 14px; --row-py: 10px; --line-inset: 0px; --cal-pad: 8px max(8px, calc((100% - 536px) / 2)) 10px; --group-first: 12px; --group-gap: 12px; --cards-top: 0px; --gf-px: 26px;
+  --empty-m: 12px 12px 0; --empty-pad: 40px 24px; --empty-line: var(--sep); --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; --body: 16px; --sub: 14px; --foot: 12.5px;
+  --title: 22px; --title-w: 600; --title-track: 0; --title-dim: currentColor; --lt-m: 8px var(--gut) 0; --head-size: 11px; --head-w: 600; --head-track: .05em; --head-case: uppercase; --dp-size: 13px;
+  --dp-w: 600; --dp-track: 0; --dp-win: var(--win); --dp-loss: var(--loss); --sum-gap: 1px 12px; --sum-m: 4px var(--gut) 2px; --sum-size: 14px; --sum-b-size: 16px; --t-size: 15px; --s-size: 12.5px;
+  --t-time: inline; --s-time: none; --row-stars: inline; --v-min: 0px; --v-pad: 0; --v-bg: transparent; --v-win-bg: transparent; --v-loss-bg: transparent; --v-size: 15px;
+  --panel: var(--card-bg); --panel-side: 1px; --panel-r: 8px; --field-line: var(--sep); --month-bg: var(--fill-2); --month-ink: var(--text); --caps: uppercase; --track: .03em; --v-size: 14px;
+}
+/* Classic, the usual look: TradingView's dark colours, no blue */
+[data-look="classic"] {
+  --bg: #131722; --card-bg: #1e222d; --tabs-bg: #1e222d; --press: #2a2e39; --fill: #2a2e39; --fill-2: #434651; --sep: #2a2e39; --text: #d1d4dc; --text-2: #b2b5be; --muted: #9598a1; --faint: #8f929c;
+  --win: #22ab94; --loss: #f7525f; --win-tint: #15302d; --loss-tint: #2f1b1f; --accent: #d1d4dc; --inv-text: #131722; --star-on: #c8a056; --star-off: #6a6d78; --warn: #c8a056; --warn-tint: #2b2619;
+  --chip-on-bg: #363a45; --chip-on-ink: var(--text); --tab-line: var(--accent); --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+[data-look="terminal"] {
+  --bg: #0a0b0d; --card-bg: #111316; --tabs-bg: #111316; --press: #171a1e; --fill: #171a1e; --fill-2: #323840; --sep: #2a2f36; --text: #ece9e2; --text-2: #b9b5ab; --muted: #97938a; --faint: #8a867c;
+  --win: #3fc486; --loss: #f0625a; --win-tint: #0c2119; --loss-tint: #2a1110; --accent: #e3a64c; --inv-text: #0a0b0d; --star-on: #e3a64c; --star-half: #a5762f; --star-off: #656b74; --flag-ink: #e8873c; --warn: #e8873c; --warn-tint: #2a190c;
+  --chip-on-bg: #1f2328; --chip-on-ink: var(--text); --tab-line: var(--accent); --field: #0a0b0d; --month-bg: #1f2328; --r: 2px; --card-r: 2px; --panel-r: 2px; --track: .07em;
+  --sans: Bahnschrift, "DIN Alternate", "Roboto Condensed", system-ui, sans-serif; --title-w: 400;
+}
+[data-look="ledger"] {
+  --bg: #f2efe8; --card-bg: #fbfaf7; --tabs-bg: #fbfaf7; --press: #eae6dd; --fill: #fff; --fill-2: #d3ccbf; --sep: #d3ccbf; --text: #16161a; --text-2: #3d3c38; --muted: #5f5a52; --faint: #69645c;
+  --win: #136a40; --loss: #a82c24; --win-tint: #e3f0e7; --loss-tint: #f7e4e1; --accent: #16161a; --inv-text: #fbfaf7; --star-on: #2b2a27; --star-half: #6f6a62; --star-off: #857f74; --flag-ink: #8a5a00; --warn: #7a5200; --warn-tint: #f5ecd6;
+  --ibtn-bg: #fff; --month-bg: var(--accent); --month-ink: var(--inv-text); --caps: none; --head-case: none; --track: 0; --r: 4px; --panel-r: 6px; --card-shadow: none;
+  --sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color-scheme: light;
+}
+/* Maison: no cards, warm ink, brass */
+[data-look="maison"] {
+  --bg: #0e0d0b; --press: #181612; --fill: #1b1915; --fill-2: #3d392f; --sep: #2b2822; --text: #eee8db; --text-2: #c9c1b0; --muted: #9a9280; --faint: #8f8776;
+  --win: #7cc49b; --loss: #e2806f; --win-tint: #13201a; --loss-tint: #2a1512; --inv: #c6a66b; --inv-text: #0e0d0b; --star-on: #c6a66b; --star-half: #8f7849; --star-off: #6b6558; --flag-ink: #d99a52; --warn: #d99a52; --warn-tint: #251b0f;
+  --bw: 1px; --chip-bg: transparent; --chip-line: var(--fill-2); --btn-bg: transparent; --btn-line: var(--fill-2); --chip-on-bg: #241e13; --chip-on-line: var(--inv); --chip-on-ink: var(--text); --chip-on-w: 400; --tab-line: var(--inv);
+  --chip-win-bg: var(--win-tint); --chip-win-line: var(--win); --chip-win-ink: var(--text); --chip-loss-bg: var(--loss-tint); --chip-loss-line: var(--loss); --chip-loss-ink: var(--text);
+  --field: transparent; --field-line: var(--fill-2); --field-side: 0px; --month-bg: #26231d; --month-ink: var(--text); --r: 2px; --caps: uppercase; --track: .07em; --body: 16px; --sub: 14px; --title-w: 400;
+  --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif; --head: "Sitka Display", "Iowan Old Style", Georgia, serif;
+}
+/* The Current look on a computer, unless light was chosen */
+@media (min-width: 1000px) {
+  :root:not([data-look]):not([data-mode="light"]), [data-look="current"]:not([data-mode="light"]) {
+    --press: #161618; --fill: #1c1c1e; --fill-2: #2c2c2e; --sep: #2c2c2e; --text: #f2f2f3; --text-2: #c7c7cc; --muted: #8e8e93; --faint: #85858a; --star-off: #636366;
+    --win: #4cc76a; --loss: #f0665d; --win-tint: #081e0d; --loss-tint: #260a09; --inv: #f2f2f3;
+  }
+}
